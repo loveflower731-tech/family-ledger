@@ -124,25 +124,27 @@ export function drawMemberSheet(host, D) {
     E('path', { d: 'M-14 30 Q0 43 14 30', class: 'pen', 'stroke-width': 3 });
   }
   function dog(x, y, s) {
-    const g = el('g', { transform: `translate(${x} ${y}) scale(${s})` }), E = (t, a) => el(t, a, g), FUR = 'fill:var(--cat-sand)', DARK = 'fill:var(--cat-sand-ink)';
-    E('path', { d: 'M78 270 C140 262 150 196 116 184', style: 'fill:none;stroke:var(--ink);stroke-width:18;stroke-linecap:round' });
-    E('path', { d: 'M78 270 C140 262 150 196 116 184', style: 'fill:none;stroke:var(--cat-sand-ink);stroke-width:13;stroke-linecap:round' });
-    E('path', { d: 'M-70 66 Q-86 70 -88 110 L-92 300 Q-92 330 -62 330 L62 330 Q92 330 92 300 L88 110 Q86 70 70 66 Z', style: FUR, class: 'ol' });
-    E('ellipse', { cx: 0, cy: 220, rx: 50, ry: 80, class: 'cardf' });
-    E('ellipse', { cx: -40, cy: 336, rx: 32, ry: 14, style: FUR, class: 'ol' }); E('ellipse', { cx: 40, cy: 336, rx: 32, ry: 14, style: FUR, class: 'ol' });
-    E('rect', { x: -48, y: 56, width: 96, height: 16, rx: 8, style: 'fill:var(--red)', class: 'ol', 'stroke-width': 1.6 });
-    E('circle', { cx: 0, cy: 84, r: 9, style: 'fill:var(--tag)', class: 'ol', 'stroke-width': 1.5 });
-    E('circle', { cx: 0, cy: 0, r: 66, style: FUR, class: 'ol' });
-    E('path', { d: 'M-52 -44 C-98 -36 -104 40 -76 62 C-60 72 -50 34 -46 -8 Z', style: DARK, class: 'ol' });
-    E('path', { d: 'M52 -44 C98 -36 104 40 76 62 C60 72 50 34 46 -8 Z', style: DARK, class: 'ol' });
-    E('ellipse', { cx: 0, cy: 28, rx: 32, ry: 24, class: 'cardf ol', 'stroke-width': 1.6 });
-    E('ellipse', { cx: -24, cy: -6, rx: 6, ry: 8, style: 'fill:var(--ink)' }); E('ellipse', { cx: 24, cy: -6, rx: 6, ry: 8, style: 'fill:var(--ink)' });
-    E('circle', { cx: -40, cy: 18, r: 8, style: 'fill:var(--cat-pink);opacity:.85' }); E('circle', { cx: 40, cy: 18, r: 8, style: 'fill:var(--cat-pink);opacity:.85' });
-    E('ellipse', { cx: 0, cy: 16, rx: 10, ry: 7, style: 'fill:var(--ink)' });
-    E('path', { d: 'M0 22 L0 32 M-13 34 Q-6 42 0 32 Q6 42 13 34', class: 'pen' });
-    for (let k = 0; k < 5; k++) { const a = k * 1.2566 - 1.57; E('circle', { cx: 38 + Math.cos(a) * 11, cy: -58 + Math.sin(a) * 11, r: 9, style: 'fill:var(--cat-pink)', class: 'ol', 'stroke-width': 1.4 }); }
-    E('circle', { cx: 38, cy: -58, r: 6.5, style: 'fill:var(--tag)', class: 'ol', 'stroke-width': 1.4 });
-    E('path', { d: 'M22 -44 Q14 -36 8 -40', style: 'fill:none;stroke:var(--green);stroke-width:4;stroke-linecap:round' });
+    // POKER：白色長毛博美犬，立耳、蓬鬆圍脖、捲在背上的毛尾巴
+    const g = el('g', { transform: `translate(${x} ${y}) scale(${s})` }), E = (t, a) => el(t, a, g), FUR = 'fill:#FFFDF8', SHADE = 'fill:#EEE9DF';
+    E('path', { d: 'M164.0 170.0Q175.6 186.9 156.7 194.9Q157.3 215.3 137.1 211.8Q126.5 229.4 111.5 215.5Q93.1 224.6 87.9 204.8Q67.5 202.4 73.9 183.0Q58.0 170.0 73.9 157.0Q67.5 137.6 87.9 135.2Q93.1 115.4 111.5 124.5Q126.5 110.6 137.1 128.2Q157.3 124.7 156.7 145.1Q175.6 153.1 164.0 170.0z', style: FUR, class: 'ol' });
+    E('path', { d: 'M100 150 Q118 168 112 196 M126 140 Q138 166 132 196', class: 'pen', 'stroke-width': 2, style: 'fill:none;opacity:.35' });
+    E('path', { d: 'M88.0 210.0Q102.0 230.3 81.3 243.7Q86.5 267.8 62.2 272.2Q57.8 296.5 33.7 291.3Q20.3 312.0 0.0 298.0Q-20.3 312.0 -33.7 291.3Q-57.8 296.5 -62.2 272.2Q-86.5 267.8 -81.3 243.7Q-102.0 230.3 -88.0 210.0Q-102.0 189.7 -81.3 176.3Q-86.5 152.2 -62.2 147.8Q-57.8 123.5 -33.7 128.7Q-20.3 108.0 -0.0 122.0Q20.3 108.0 33.7 128.7Q57.8 123.5 62.2 147.8Q86.5 152.2 81.3 176.3Q102.0 189.7 88.0 210.0z', style: FUR, class: 'ol' });
+    E('ellipse', { cx: 0, cy: 230, rx: 46, ry: 62, style: SHADE });
+    E('ellipse', { cx: -40, cy: 300, rx: 28, ry: 16, style: FUR, class: 'ol' }); E('ellipse', { cx: 40, cy: 300, rx: 28, ry: 16, style: FUR, class: 'ol' });
+    E('path', { d: 'M74.0 4.0Q86.7 19.3 69.5 29.3Q76.2 48.0 56.7 51.6Q56.6 71.4 37.0 68.1Q30.1 86.7 12.8 76.9Q0.0 92.0 -12.8 76.9Q-30.1 86.7 -37.0 68.1Q-56.6 71.4 -56.7 51.6Q-76.2 48.0 -69.5 29.3Q-86.7 19.3 -74.0 4.0Q-86.7 -11.3 -69.5 -21.3Q-76.2 -40.0 -56.7 -43.6Q-56.6 -63.4 -37.0 -60.1Q-30.1 -78.7 -12.8 -68.9Q-0.0 -84.0 12.8 -68.9Q30.1 -78.7 37.0 -60.1Q56.6 -63.4 56.7 -43.6Q76.2 -40.0 69.5 -21.3Q86.7 -11.3 74.0 4.0z', style: FUR, class: 'ol' });
+    E('path', { d: 'M-58 -34 L-44 -104 L-10 -62 Z', style: FUR, class: 'ol' }); E('path', { d: 'M58 -34 L44 -104 L10 -62 Z', style: FUR, class: 'ol' });
+    E('path', { d: 'M-46 -48 L-40 -86 L-22 -62 Z', style: 'fill:var(--cat-pink)' }); E('path', { d: 'M46 -48 L40 -86 L22 -62 Z', style: 'fill:var(--cat-pink)' });
+    E('circle', { cx: 0, cy: 4, r: 60, style: FUR });
+    E('rect', { x: -44, y: 66, width: 88, height: 14, rx: 7, style: 'fill:var(--red)', class: 'ol', 'stroke-width': 1.6 });
+    E('circle', { cx: 0, cy: 92, r: 9, style: 'fill:var(--tag)', class: 'ol', 'stroke-width': 1.5 });
+    E('path', { d: 'M-22 26 C-18 48 18 48 22 26', style: SHADE });
+    E('circle', { cx: -24, cy: 0, r: 8.5, style: 'fill:var(--ink)' }); E('circle', { cx: 24, cy: 0, r: 8.5, style: 'fill:var(--ink)' });
+    E('circle', { cx: -21, cy: -3, r: 2.6, style: 'fill:#fff' }); E('circle', { cx: 27, cy: -3, r: 2.6, style: 'fill:#fff' });
+    E('circle', { cx: -40, cy: 20, r: 8, style: 'fill:var(--cat-pink);opacity:.85' }); E('circle', { cx: 40, cy: 20, r: 8, style: 'fill:var(--cat-pink);opacity:.85' });
+    E('ellipse', { cx: 0, cy: 20, rx: 8, ry: 5.6, style: 'fill:var(--ink)' });
+    E('path', { d: 'M0 25 L0 31 M-10 32 Q-5 38 0 31 Q5 38 10 32', class: 'pen' });
+    for (let k = 0; k < 5; k++) { const a = k * 1.2566 - 1.57; E('circle', { cx: 44 + Math.cos(a) * 9, cy: -46 + Math.sin(a) * 9, r: 7.5, style: 'fill:var(--cat-pink)', class: 'ol', 'stroke-width': 1.4 }); }
+    E('circle', { cx: 44, cy: -46, r: 5.5, style: 'fill:var(--tag)', class: 'ol', 'stroke-width': 1.4 });
   }
   const hands = (x1, x2, y, s, stl) => [x1, x2].forEach((x) => el('circle', { cx: x, cy: y, r: 17 * s, style: stl || SK, class: 'ol' }));
   function bouquet(x, y) {
@@ -153,7 +155,7 @@ export function drawMemberSheet(host, D) {
   if (D.kind === 'bride') { person('bride', 480, 470, 1); after = () => { hands(cx - R, cx + R, cy + 6, 1); bouquet(cx + R * .62, cy + R * .86); }; }
   else if (D.kind === 'groom') { person('groom', 480, 470, 1); after = () => hands(cx - R, cx + R, cy + 6, 1); }
   else if (D.kind === 'couple') { person('groom', 386, 506, .78); person('bride', 574, 506, .78); cy = 724; R = 120; after = () => { hands(cx - R, cx + R, cy + 4, .9); bouquet(cx + R * .66, cy + R * .86); }; }
-  else if (D.kind === 'dog') { dog(480, 480, 1); after = () => hands(cx - R, cx + R, cy + 6, 1, 'fill:var(--cat-sand)'); }
+  else if (D.kind === 'dog') { dog(480, 480, 1); after = () => hands(cx - R, cx + R, cy + 6, 1, 'fill:#FFFDF8'); }
   else { cy = 650; R = 150; }
   el('circle', { cx, cy, r: R + 8, class: 'cardf ol' });
   let a0 = -Math.PI / 2; const anchors = [];
