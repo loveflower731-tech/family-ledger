@@ -399,3 +399,12 @@ body{background-image:radial-gradient(ellipse 70% 60% at 50% 30%,rgba(255,255,25
 .msheet{background:var(--card);border:var(--line-w) solid var(--ink);border-radius:var(--radius-md);box-shadow:var(--shadow);overflow:hidden;margin-bottom:14px}
 .msheet svg{display:block;width:100%;height:auto}
 .seg button{white-space:nowrap;padding-left:10px;padding-right:10px}
+
+/* 記一筆抽屜：手機貼底、寬螢幕置中（修正寬螢幕被推出畫面） */
+.sheet{left:0;right:0;bottom:0;top:auto;width:auto;transform:none}
+@media (min-width:700px){.sheet{left:50%;right:auto;bottom:auto;top:50%;width:min(620px,calc(100vw - 32px));max-height:88vh;transform:translate(-50%,-50%);animation:pop .2s}}
+.sheet .catgrid{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
+.sheet *{max-width:100%}
+/* 首頁立體購物車 */
+.cartcard{background:var(--wall);padding:10px 8px 4px}
+.brand{gap:0}

@@ -1,4 +1,4 @@
-// 其他頁面：固定支出、家電、股票保險、預算、分類、成員、設定
+// 其他頁面：固定支出、家電、股票保險、分類、成員、設定
 import { S, put, del, list, getSettings, saveSettings, uid, hasCloud, saveCloudConfig, clearCloudConfig, signIn, signOutNow, allRealExpenses, importAll, saveExpense } from './store.js';
 import { ACT, PAGES, UI, SH, $, esc, go, toast, openSheet, refreshSheet, closeSheet, rerender, catIcon, catName, memAv, memName, fmtDay, fmtMonth, seg, swatchDot, icon, avatar, col } from './ui.js';
 import { COLOR_KEYS, CAT_ICON_CHOICES } from './icons.js';
@@ -31,7 +31,6 @@ PAGES.more = () => ({ html: `${hdr('更多', 'the whole picture')}
     ${[['fixed', 'repeat', 'sky', '固定支出', '房租、保險、訂閱，設定一次每月自動記'],
        ['appliances', 'washer', 'sand', '家電', '高單價家電、每年攤提與汰換基金'],
        ['assets', 'stock', 'mint', '股票與保險', '現值長期紀錄，每年看浮動'],
-       ['budget', 'target', 'pink', '預算', '每月總預算與分類預算'],
        ['categories', 'tag', 'peach', '分類', '新增、排序、子分類'],
        ['members', 'user', 'lemon', '成員', '老公、老婆、POKER、共用'],
        ['settings', 'cloud', 'lavender', '雲端同步與備份', '登入、匯出匯入、付款方式']]
@@ -289,25 +288,6 @@ ACT.saveStocktake = () => {
   const date = $('#stDate').value || today(); let n = 0;
   document.querySelectorAll('.st-in').forEach((el) => { if (el.value === '') return; const a = { ...list('assets').find((x) => x.id === el.dataset.id) }; a.snaps = [...(a.snaps || []), { id: uid('n'), date, value: +el.value }]; put('assets', a); n++; });
   toast(`已更新 ${n} 筆`); closeSheet();
-};
-
-// ================= 預算 =================
-PAGES.budget = () => {
-  const st = getSettings(); const m = ym(today());
-  const cur = C.entries(...C.monthRange(m));
-  const by = C.groupBy(cur, 'cat'); const T = C.sum(cur);
-  const cb = st.catBudget || {};
-  return { html: `${back()}${hdr('預算', 'a little plan goes a long way')}
-    <div class="card tint-pink"><label class="f" style="margin-top:0">每月總預算</label><div class="row"><input class="in" inputmode="decimal" id="bTotal" value="${st.budget || ''}" placeholder="例如 60000"><button class="btn pri" data-act="saveBudget">儲存</button></div>
-    ${st.budget ? `<div class="row between small" style="margin-top:10px"><span>本月已花 ${money(T)}</span><span>${Math.round((T / st.budget) * 100)}%</span></div><div class="bbar" data-r="${T / st.budget}"></div>` : ''}</div>
-    <h2 class="sec">${icon('tag', { size: 24, color: 'peach' })} 分類預算 <span class="hand">可只填想控制的</span></h2>
-    <div class="card soft">${cats().filter((c) => !c.hidden).map((c) => { const b = +cb[c.id] || 0; const s = by[c.id] || 0; return `<div style="padding:8px 0;border-bottom:1px dashed var(--line)"><div class="row">${icon(c.icon, { size: 30, color: c.color })}<div class="grow">${esc(c.name)}<div class="tiny muted">本月 ${money(s)}${b ? ` / ${money(b)}` : ''}</div></div><input class="in cb-in" data-id="${c.id}" style="width:110px" inputmode="decimal" placeholder="不限" value="${b || ''}"></div>${b ? `<div class="bbar" data-r="${s / b}" data-c="${c.color}"></div>` : ''}</div>`; }).join('')}
-    <button class="btn pri block" style="margin-top:12px" data-act="saveBudget">儲存分類預算</button></div>`,
-    after: () => document.querySelectorAll('.bbar').forEach((el) => progress(el, +el.dataset.r, el.dataset.c || 'mint')) };
-};
-ACT.saveBudget = () => {
-  const catBudget = {}; document.querySelectorAll('.cb-in').forEach((el) => { if (+el.value > 0) catBudget[el.dataset.id] = +el.value; });
-  saveSettings({ budget: +$('#bTotal').value || 0, catBudget }); toast('預算已儲存');
 };
 
 // ================= 分類 =================

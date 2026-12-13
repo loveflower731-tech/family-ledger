@@ -73,37 +73,84 @@ function squarify(items, x, y, w, h) {
 
 // ---------- 購物車樹狀圖（首頁） ----------
 export function cartTreemap(el, items, onTap) {
-  const H = 300;
-  const { svg, w, rc } = mk(el, H);
-  const bx = 34, by = 22, bw = w - 52, bh = H - 92;
-  // 鐵網底紋
-  for (let i = 1; i < 12; i++) plain(svg, 'line', { x1: bx + (bw * i) / 12, y1: by, x2: bx + (bw * i) / 12 - 4, y2: by + bh, stroke: '#C4D4E2', 'stroke-width': 1 });
-  for (let j = 1; j < 6; j++) plain(svg, 'line', { x1: bx, y1: by + (bh * j) / 6, x2: bx + bw, y2: by + (bh * j) / 6, stroke: '#C4D4E2', 'stroke-width': 1 });
+  // 立體購物車：從手把後方往下看，車底是方格樹狀圖（格子越大花越多）
+  const w0 = Math.max(260, (el && el.clientWidth) || 320);
+  const H = Math.round(Math.min(600, Math.max(330, w0 * 0.98)));
+  const { svg, w } = mk(el, H);
+  const cx = w / 2, CW = Math.min(w - 12, 700), WIRE = '#2F6FA8', RED = '#D23B2C', RIM = '#B02F24';
+  // 車口（上緣，遠端較窄）與車底四邊形
+  const y0 = 16, y3 = H - 92;
+  const rim = [[cx - CW * .40, y0], [cx + CW * .40, y0], [cx + CW * .50, y3], [cx - CW * .50, y3]];
+  const fy1 = y0 + (y3 - y0) * .16, fy2 = y3 - (y3 - y0) * .07;
+  const flo = [[cx - CW * .30, fy1], [cx + CW * .30, fy1], [cx + CW * .385, fy2], [cx - CW * .385, fy2]];
+  const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  // 雙線性映射：單位正方形 → 車底
+  const map = (u, v) => lerp(lerp(flo[0], flo[1], u), lerp(flo[3], flo[2], u), v);
+  const poly = (pts, attrs) => plain(svg, 'polygon', { points: pts.map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' '), ...attrs });
+  // 車內陰影
+  poly(rim, { fill: '#C9DDEC' });
+  // 側面鐵網：直線（車口 → 車底）＋ 橫圈
+  const edges = [[0, 1], [1, 2], [3, 2], [0, 3]];
+  edges.forEach(([i, j], e) => {
+    const n = e % 2 === 0 ? 22 : 16;
+    for (let k = 0; k <= n; k++) { const t = k / n; const a = lerp(rim[i], rim[j], t), b = lerp(flo[i], flo[j], t);
+      plain(svg, 'line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: WIRE, 'stroke-width': 1.1, opacity: .7 }); }
+  });
+  for (let r = 1; r <= 3; r++) { const t = r / 4; poly(rim.map((p, i) => lerp(p, flo[i], t)), { fill: 'none', stroke: WIRE, 'stroke-width': 1.3, opacity: .75 }); }
+  poly(flo, { fill: '#FFFAF0', stroke: INK, 'stroke-width': 2 });
+  // 車底鐵網
+  for (let k = 1; k < 14; k++) { const a = map(k / 14, 0), b = map(k / 14, 1); plain(svg, 'line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: WIRE, 'stroke-width': .8, opacity: .35 }); }
+  for (let k = 1; k < 10; k++) { const a = map(0, k / 10), b = map(1, k / 10); plain(svg, 'line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: WIRE, 'stroke-width': .8, opacity: .35 }); }
   const data = items.filter((i) => i.value > 0).sort((a, b) => b.value - a.value);
+  const total = data.reduce((s, i) => s + i.value, 0);
   if (!data.length) {
-    txt(svg, bx + bw / 2, by + bh / 2 - 6, '購物車還空空的', { anchor: 'middle', size: 22, font: HAND });
-    txt(svg, bx + bw / 2, by + bh / 2 + 20, '按下方 ＋ 記下第一筆吧', { anchor: 'middle', size: 15, fill: '#4A5875', font: HAND });
+    const c = map(.5, .45);
+    txt(svg, c[0], c[1], '購物車還空空的', { anchor: 'middle', size: 24, font: HAND });
+    txt(svg, c[0], c[1] + 28, '按 ＋ 記下第一筆吧', { anchor: 'middle', size: 16, fill: '#4A5875', font: HAND });
   }
-  const rects = squarify(data, bx + 8, by + 8, bw - 26, bh - 16);
-  rects.forEach((r, i) => {
-    const g = document.createElementNS(NS, 'g'); g.style.cursor = 'pointer';
-    svg.appendChild(g);
-    box(g, rc, r.x + 2, r.y + 2, r.w - 4, r.h - 4, r.color, i + 3, { gap: 9 });
-    const big = r.w > 70 && r.h > 48;
-    if (r.w > 34 && r.h > 26) {
-      const fs = big ? 15 : 12, maxC = Math.max(1, Math.floor((r.w - 14) / fs));
-      txt(g, r.x + 9, r.y + (big ? 22 : 18), r.label.length > maxC ? r.label.slice(0, Math.max(1, maxC - 1)) + '…' : r.label, { size: fs, font: HAND, weight: 700 });
-      if (r.h > 40) txt(g, r.x + 9, r.y + (big ? 50 : 36), shortMoney(r.value), { size: big ? Math.min(34, 14 + r.h / 6) : 16, weight: 700 });
+  // 方格（在單位正方形裡排，再映射到車底）
+  const fw = flo[2][0] - flo[3][0], fh = fy2 - fy1, asp = fw / fh;
+  const rects = squarify(data, 0, 0, asp, 1);
+  rects.forEach((r) => {
+    const u0 = r.x / asp, u1 = (r.x + r.w) / asp, v0 = r.y, v1 = r.y + r.h;
+    const g = document.createElementNS(NS, 'g'); if (onTap) g.style.cursor = 'pointer'; svg.appendChild(g);
+    const P = [map(u0, v0), map(u1, v0), map(u1, v1), map(u0, v1)];
+    const pg = document.createElementNS(NS, 'polygon');
+    pg.setAttribute('points', P.map((p) => p.join(',')).join(' ')); pg.setAttribute('fill', col(r.color, 0)); pg.setAttribute('stroke', INK); pg.setAttribute('stroke-width', 1.6);
+    g.appendChild(pg);
+    const tl = P[0], pw = P[1][0] - P[0][0], ph = P[3][1] - P[0][1];
+    if (pw > 36 && ph > 26) {
+      const big = pw > 120 && ph > 80, fs = big ? 15 : pw > 64 ? 13 : 11, maxC = Math.max(1, Math.floor((pw - 12) / fs));
+      txt(g, tl[0] + 8, tl[1] + fs + 6, r.label.length > maxC ? r.label.slice(0, Math.max(1, maxC - 1)) + '…' : r.label, { size: fs, font: "'Noto Sans TC',sans-serif", weight: 700 });
+      if (ph > 44) {
+        const ns = Math.max(16, Math.min(big ? 64 : 32, ph * .42, pw / Math.max(2.4, shortMoney(r.value).length * .62)));
+        txt(g, tl[0] + 8, tl[1] + fs + 10 + ns * .9, shortMoney(r.value), { size: ns, weight: 900 });
+        if (big && total) txt(g, tl[0] + 9, tl[1] + fs + 32 + ns * .9, `佔本月 ${Math.round((r.value / total) * 100)}%`, { size: 12, font: "'Noto Sans TC',sans-serif", fill: '#4A5875' });
+      }
     }
     if (onTap) g.addEventListener('click', () => onTap(r));
   });
-  // 車框
-  if (rc) {
-    add(svg, rc.path(`M${bx} ${by} L${bx + bw} ${by} L${bx + bw - 10} ${by + bh} L${bx + 8} ${by + bh} Z`, { stroke: '#D23B2C', strokeWidth: 3, roughness: .4, seed: 4 }));
-    add(svg, rc.path(`M${bx} ${by} L${bx - 22} ${by - 14} L${bx - 30} ${by - 14}`, { stroke: '#D23B2C', strokeWidth: 3.4, roughness: .4, seed: 5 }));
-    add(svg, rc.path(`M${bx + 8} ${by + bh} L${bx + 2} ${by + bh + 34} L${bx + bw - 6} ${by + bh + 34}`, { stroke: '#D23B2C', strokeWidth: 2.6, roughness: .4, seed: 6 }));
-    add(svg, rc.circle(bx + 28, by + bh + 48, 20, { stroke: INK, strokeWidth: 2, fill: '#6DB4E0', fillStyle: 'solid', seed: 7 }));
-    add(svg, rc.circle(bx + bw - 30, by + bh + 48, 20, { stroke: INK, strokeWidth: 2, fill: '#6DB4E0', fillStyle: 'solid', seed: 8 }));
+  // 紅色車口框（粗管）
+  const rimPath = `M${rim[0]} L${rim[1]} L${rim[2]} L${rim[3]} Z`;
+  plain(svg, 'path', { d: rimPath, fill: 'none', stroke: INK, 'stroke-width': 13, 'stroke-linejoin': 'round' });
+  plain(svg, 'path', { d: rimPath, fill: 'none', stroke: RED, 'stroke-width': 9, 'stroke-linejoin': 'round' });
+  plain(svg, 'path', { d: `M${rim[0][0] + 6} ${rim[0][1] - 2} L${rim[1][0] - 6} ${rim[1][1] - 2}`, stroke: '#F4A596', 'stroke-width': 2, 'stroke-linecap': 'round' });
+  // 近端：前擋鐵網 + 紅色手把
+  const hy = y3 + 40, hx0 = cx - CW * .47, hx1 = cx + CW * .47;
+  for (let k = 0; k <= 26; k++) { const x = rim[3][0] + (rim[2][0] - rim[3][0]) * (k / 26); plain(svg, 'line', { x1: x, y1: y3, x2: hx0 + (hx1 - hx0) * (k / 26), y2: hy - 6, stroke: WIRE, 'stroke-width': 1.1, opacity: .7 }); }
+  plain(svg, 'line', { x1: hx0 + 6, y1: hy - 6, x2: hx1 - 6, y2: hy - 6, stroke: WIRE, 'stroke-width': 1.6 });
+  plain(svg, 'rect', { x: hx0 - 6, y: hy, width: hx1 - hx0 + 12, height: 22, rx: 11, fill: RED, stroke: INK, 'stroke-width': 2 });
+  plain(svg, 'rect', { x: cx - 74, y: hy + 3, width: 148, height: 16, rx: 3, fill: RIM });
+  txt(svg, cx, hy + 15.5, 'FAMILY LEDGER', { anchor: 'middle', size: 11, weight: 700, fill: '#FFFAF0', font: "'Noto Sans TC',sans-serif" });
+  // 收據小紙條（左下）
+  if (data.length && w >= 520) {
+    const top = data[0], g = document.createElementNS(NS, 'g'), rx0 = Math.max(6, cx - CW * .5 - 4), ry0 = H - 112;
+    g.setAttribute('transform', `rotate(-6 ${rx0 + 70} ${ry0 + 50})`); svg.appendChild(g);
+    plain(g, 'path', { d: `M${rx0} ${ry0} L${rx0 + 150} ${ry0} L${rx0 + 150} ${ry0 + 92} l-10 6 l-10 -6 l-10 6 l-10 -6 l-10 6 l-10 -6 l-10 6 l-10 -6 l-10 6 l-10 -6 l-10 6 l-10 -6 l-10 6 l-10 -6 l-10 6 Z`, fill: '#FFFAF0', stroke: INK, 'stroke-width': 1.6 });
+    txt(g, rx0 + 12, ry0 + 22, '本月收據', { size: 12, weight: 700, fill: '#4A5875', font: "'Noto Sans TC',sans-serif" });
+    txt(g, rx0 + 12, ry0 + 44, `▸ 最大宗：${top.label}`, { size: 13, font: "'Noto Sans TC',sans-serif" });
+    txt(g, rx0 + 12, ry0 + 64, `▸ 共 ${data.length} 個分類`, { size: 13, font: "'Noto Sans TC',sans-serif" });
+    txt(g, rx0 + 12, ry0 + 84, `▸ 合計 ${shortMoney(total)}`, { size: 13, font: "'Noto Sans TC',sans-serif" });
   }
 }
 

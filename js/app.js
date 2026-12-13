@@ -14,7 +14,7 @@ const NAV = [
 ];
 const SIDE = [
   ['home', '首頁', 'house'], ['records', '支出明細', 'list'], ['analysis', '支出分析', 'pie'], ['fixed', '固定支出', 'repeat'],
-  ['appliances', '家電', 'washer'], ['assets', '股票與保險', 'stock'], ['budget', '預算', 'target'], ['more', '更多設定', 'gear'],
+  ['appliances', '家電', 'washer'], ['assets', '股票與保險', 'stock'], ['more', '更多設定', 'gear'],
 ];
 function route() { return (location.hash.replace(/^#\/?/, '') || 'home').split('?')[0]; }
 function renderNav(r) {
@@ -68,7 +68,6 @@ PAGES.home = () => {
   const prevSame = sum(entries(`${pm}-01`, `${pm}-${C.pad(Math.min(day, C.daysIn(pm)))}`));
   const prevFull = sum(entries(...monthRange(pm)));
   const st = getSettings();
-  const budget = Number(st.budget) || 0;
   const byCat = groupBy(cur, 'cat');
   const cm = catMap();
   const items = Object.entries(byCat).map(([id, v]) => ({ id, value: v, label: (cm[id] || {}).name || '未分類', color: (cm[id] || {}).color || 'stone' }));
@@ -93,12 +92,10 @@ PAGES.home = () => {
         </div>
       </div>
     </div>
-    ${budget ? `<div style="margin-top:14px"><div class="row between small"><span>本月預算 ${money(budget)}</span><span class="${total > budget ? 'up' : 'muted'}">${total > budget ? '超支 ' + money(total - budget) : '還剩 ' + money(budget - total)}</span></div><div id="budgetBar"></div></div>`
-      : `<button class="btn ghost sm" style="margin-top:12px" data-go="budget">${icon('target', { size: 18 })} 設定每月預算</button>`}
   </div>
 
   <h2 class="sec">${icon('cart', { size: 26, color: 'peach' })} 本月購物車 <span class="hand">↘ 格子越大，花越多</span></h2>
-  <div class="card"><div id="cart" class="chart"></div></div>
+  <div class="card cartcard"><div id="cart" class="chart"></div></div>
 
   ${freq.length ? `<h2 class="sec">${icon('sparkle', { size: 24, color: 'lemon' })} 常用，一鍵記</h2>
   <div class="chips" style="margin-bottom:6px">${freq.map((f, i) => `<button class="chip" data-act="useTpl" data-i="${i}">${catIcon(f.cat, 22)} ${esc(f.note || catName(f.cat, f.sub))} <span class="hand" style="font-size:17px">${money(f.amount)}</span></button>`).join('')}</div>` : ''}
@@ -130,7 +127,6 @@ PAGES.home = () => {
     after: () => {
       UI.homeFreq = freq;
       cartTreemap($('#cart'), items, (r) => { UI.analysis = { ...(UI.analysis || {}), mode: 'month', month: m }; openCatDrill(r.id, ms, me); });
-      if (budget) progress($('#budgetBar'), total / budget);
     },
   };
 };
