@@ -86,18 +86,18 @@ export const AVATARS = {
 };
 
 export const PALETTE = {
-  pink:      ['#F7C6D0', '#D97A92'],
-  peach:     ['#FBD3B8', '#E08A57'],
-  lemon:     ['#F8E6A2', '#C9A12E'],
-  pistachio: ['#DCEAB8', '#8AAB45'],
-  mint:      ['#C5E8D6', '#4FA57E'],
-  aqua:      ['#BFE6E8', '#45A2A8'],
-  sky:       ['#C6DDF3', '#5A8FC8'],
-  lavender:  ['#D9CDF0', '#8A72C6'],
-  lilac:     ['#EFC9E8', '#B866A8'],
-  coral:     ['#F8BFB4', '#D86C58'],
-  sand:      ['#EADBC8', '#A8885C'],
-  stone:     ['#DEDBE3', '#7D7689'],
+  pink:      ['#F2A7B3', '#C4405C'],
+  peach:     ['#F7C39B', '#C8651F'],
+  lemon:     ['#F3D46A', '#9A7400'],
+  pistachio: ['#CFE39A', '#5F8A1E'],
+  mint:      ['#8FD4B5', '#24855E'],
+  aqua:      ['#9FD8DC', '#1F7D84'],
+  sky:       ['#9CCBEB', '#2F6FA8'],
+  lavender:  ['#C3B4EA', '#6550A8'],
+  lilac:     ['#E7B0DC', '#97458A'],
+  coral:     ['#F4A596', '#C0432F'],
+  sand:      ['#E8CFA9', '#8C6A35'],
+  stone:     ['#CFD6DE', '#5A6678'],
 };
 export const COLOR_KEYS = Object.keys(PALETTE);
 export const col = (k, i = 0) => (PALETTE[k] || PALETTE.stone)[i];
@@ -114,7 +114,7 @@ export function icon(name, o = {}) {
 
 export function avatar(kind, color, size = 40) {
   const body = AVATARS[kind] || AVATARS.person;
-  return `<svg class="av" width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2.6c9.8.2 17.2 7.4 17 17.6-.2 9.6-7.6 17.2-17.2 17C10 37 2.8 29.6 3 19.8 3.2 10 10.4 2.4 20 2.6z" fill="${col(color)}"/><g fill="none" stroke="#4B4453" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" filter="url(#wob)">${body}</g></svg>`;
+  return `<svg class="av" width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2.6c9.8.2 17.2 7.4 17 17.6-.2 9.6-7.6 17.2-17.2 17C10 37 2.8 29.6 3 19.8 3.2 10 10.4 2.4 20 2.6z" fill="${col(color)}"/><g fill="none" stroke="#1C2A48" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" filter="url(#wob)">${body}</g></svg>`;
 }
 
 export const CAT_ICON_CHOICES = ['bowl','coffee','cart','bag','house','bolt','drop','flame','phone','wifi','car','bus','fuel','shirt','lipstick','scissors','heart','pill','book','cap','gift','ticket','plane','paw','bottle','dumbbell','wrench','sofa','tv','washer','fridge','aircon','fan','laptop','shield','piggy','stock','receipt','coin','umbrella','plant','game','music','camera','calendar','hands','box','sparkle'];

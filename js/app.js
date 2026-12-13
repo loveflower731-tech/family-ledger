@@ -3,6 +3,7 @@ import { S, initStore, onChange, getSettings, saveSettings, saveExpense, deleteE
 import { ACT, PAGES, UI, SH, $, esc, go, toast, openSheet, refreshSheet, closeSheet, setRender, bindGlobal, catIcon, catName, memAv, memName, fmtDay, fmtMonth, seg, swatchDot, icon, avatar, col } from './ui.js';
 import * as C from './calc.js';
 import { cartTreemap, barsCompare, stackedYears, lineChart, cheesePie, progress } from './charts.js';
+import { drawMemberSheet } from './member-sheet.js';
 import './pages.js';
 
 const { money, pct, pctStr, today, ym, addMonths, monthRange, yearRange, entries, sum, groupBy, cats, catMap, members } = C;
@@ -309,9 +310,51 @@ PAGES.analysis = () => {
     </div>
     <div class="row small muted wrap" style="margin-top:10px">家電成本：${seg('amortMode', [['amort', '每月攤提'], ['full', '購入當月'], ['none', '不計']], mode, 'style="flex:1;min-width:230px"')}</div>
   </div>
+  ${memberReport(after, mode)}
   ${body}`;
   return { html, after: () => after.forEach((f) => f()) };
 };
+// ================= 成員報告（資訊圖表） =================
+function memberReport(after, mode) {
+  const A = UI.analysis, ms = members();
+  if (!ms.length) return '';
+  if (!ms.find((x) => x.id === A.rep)) A.rep = (A.member !== 'all' && ms.find((x) => x.id === A.member)) ? A.member : ms[0].id;
+  A.span ||= 6;
+  const m = ms.find((x) => x.id === A.rep), N = +A.span;
+  const end = ym(today()), start = addMonths(end, -(N - 1));
+  const opt = { member: m.id, amortMode: mode };
+  const arr = entries(`${start}-01`, monthRange(end)[1], opt);
+  const prev = entries(`${addMonths(start, -N)}-01`, monthRange(addMonths(start, -1))[1], opt);
+  const T = sum(arr), P = sum(prev);
+  const ctrl = `<h2 class="sec">${icon('user', { size: 24, color: 'sky' })} 成員報告 <span class="hand">錢都花到哪裡去了？</span></h2>
+  <div class="row wrap" style="gap:10px;margin-bottom:12px">${seg('anRep', ms.map((x) => [x.id, esc(x.name)]), m.id)}${seg('anSpan', [[3, '3 個月'], [6, '6 個月'], [12, '12 個月']], N)}</div>`;
+  if (!T) return ctrl + `<div class="card"><div class="empty"><div class="hand">${esc(m.name)}這 ${N} 個月還沒有支出</div></div></div>`;
+  const cm = catMap();
+  const real = arr.filter((e) => !e.virtual || e.virtual === 'repair');
+  const months = []; for (let i = 0; i < N; i++) { const k = addMonths(start, i); months.push({ m: +k.slice(5), v: sum(arr.filter((e) => e.date.slice(0, 7) === k)) }); }
+  const cl = Object.entries(groupBy(arr, 'cat')).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const cats = cl.slice(0, 6).map(([id, v]) => ({ n: (cm[id] || {}).name || '未分類', v, s: v / T }));
+  if (cl.length > 6) { const r = cl.slice(6).reduce((s, [, v]) => s + v, 0); cats.push({ n: '其他', v: r, s: r / T }); }
+  const count = (key) => { const c = {}; real.forEach((e) => { const k = key(e); if (k) c[k] = (c[k] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]); };
+  const sb = count((e) => e.sub || (cm[e.cat] || {}).name).slice(0, 3), smax = sb.length ? sb[0][1] : 1;
+  const pa = groupBy(arr.filter((e) => e.pay), 'pay'), pT = Object.values(pa).reduce((s, v) => s + v, 0);
+  const big = real.slice().sort((a, b) => b.amount - a.amount)[0];
+  const kind = { woman: 'bride', man: 'groom', pet: 'dog', couple: 'couple' }[m.avatar] || 'none';
+  const D = {
+    name: m.name, kind, color: col(m.color), n: N,
+    ch: m.avatar === 'couple' ? '家' : /^[\x00-\x7f]/.test(m.name) ? m.name[0].toUpperCase() : m.name.slice(-1),
+    from: start.replace('-', '/'), to: end.replace('-', '/'),
+    months, total: T, avg: T / N, count: real.length, change: pct(T, P), cats,
+    subs: sb.map(([k, c]) => [k, c / smax]),
+    pay: Object.entries(pa).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => [k, v / pT]),
+    places: count((e) => (e.note || '').trim()).slice(0, 2).map((x) => x[0]),
+    big: big ? [big.note || catName(big.cat, big.sub), +big.amount] : null,
+  };
+  after.push(() => { const el = $('#anSheet'); if (el) drawMemberSheet(el, D); });
+  return ctrl + `<div class="msheet" id="anSheet"></div>`;
+}
+ACT.anRep = (el) => { UI.analysis.rep = el.dataset.v; render(); };
+ACT.anSpan = (el) => { UI.analysis.span = +el.dataset.v; render(); };
 function kpiRow(items) {
   return `<div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">${items.map(([k, v, p]) => `<div class="card stat soft"><div class="k">${k}</div><div class="v ${p == null ? '' : p > 0 ? 'up' : 'down'}">${v}</div></div>`).join('')}</div>`;
 }
