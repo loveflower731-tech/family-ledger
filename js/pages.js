@@ -1,7 +1,7 @@
 // 其他頁面：固定支出、家電、股票保險、分類、成員、設定
 import { S, put, del, list, getSettings, saveSettings, uid, hasCloud, saveCloudConfig, clearCloudConfig, signIn, signOutNow, allRealExpenses, importAll, saveExpense } from './store.js';
-import { ACT, PAGES, UI, SH, $, esc, go, toast, openSheet, refreshSheet, closeSheet, rerender, catIcon, catName, memAv, memName, fmtDay, fmtMonth, seg, swatchDot, icon, avatar, col } from './ui.js';
-import { COLOR_KEYS, CAT_ICON_CHOICES } from './icons.js';
+import { ACT, PAGES, UI, SH, $, esc, go, toast, openSheet, refreshSheet, closeSheet, rerender, catIcon, catName, memAv, memName, fmtDay, fmtMonth, seg, swatchDot, icon, avatar, col, payIcon } from './ui.js';
+import { COLOR_KEYS, CAT_ICON_CHOICES, PAY_KINDS, payIconSvg, payKindOf } from './icons.js';
 import * as C from './calc.js';
 import { lineChart, progress, lifeBar } from './charts.js';
 import { syncPill, rowHtml } from './app.js';
@@ -486,17 +486,25 @@ PAGES.pays = () => {
   const used = {}; allRealExpenses().forEach((e) => { if (e.pay) used[e.pay] = (used[e.pay] || 0) + 1; });
   return { html: `${back()}${hdr('付款方式', 'how we pay')}
     <p class="small muted">記帳時可選的付款方式。刪除後，舊紀錄上的付款方式文字仍會保留。禮券請到「禮券」頁新增。</p>
-    <div class="card soft" style="padding:6px 12px">${ps.length ? ps.map((p, i) => `<div class="li">${icon('wallet', { size: 30, color: ['peach', 'sky', 'mint', 'lavender', 'pink', 'lemon'][i % 6] })}
-      <div class="grow"><div class="t">${esc(p)}</div><div class="d">已用 ${used[p] || 0} 筆</div></div>
+    <div class="card soft paylist" style="padding:6px 10px">${ps.length ? ps.map((p, i) => `<div class="li"><button data-act="payIconPick" data-i="${i}" title="換圖示">${payIcon(p, 40)}</button>
+      <div class="grow"><div class="t" style="white-space:normal;line-height:1.3">${esc(p)}</div><div class="d">已用 ${used[p] || 0} 筆</div></div>
       <button class="iconbtn" data-act="payMove" data-i="${i}" data-d="-1" ${i === 0 ? 'disabled style="opacity:.2"' : ''}>${icon('up', { size: 18 })}</button>
       <button class="iconbtn" data-act="payMove" data-i="${i}" data-d="1" ${i === ps.length - 1 ? 'disabled style="opacity:.2"' : ''}>${icon('down', { size: 18 })}</button>
       <button class="iconbtn" data-act="payRename" data-i="${i}">${icon('pencil', { size: 18 })}</button>
       <button class="iconbtn" data-act="delPay" data-i="${i}">${icon('trash', { size: 18 })}</button></div>`).join('') : '<div class="empty small">還沒有付款方式</div>'}</div>
     <label class="f">新增付款方式</label>
     <div class="row"><input id="newPay" class="in" placeholder="例如：Line Pay、悠遊卡、街口"><button class="btn pri" data-act="addPay">${icon('plus', { size: 18 })} 加入</button></div>
-    <div class="chips" style="margin-top:10px">${['現金', '信用卡', '轉帳', '行動支付', 'Line Pay', '街口支付', 'Apple Pay', '悠遊卡', '一卡通', '全支付'].filter((x) => !ps.includes(x)).map((x) => `<button class="chip add" data-act="addPayQuick" data-v="${esc(x)}">＋ ${esc(x)}</button>`).join('')}</div>` };
+    <p class="tiny muted" style="margin-top:12px">點左邊的圖示可以換成鈔票、銀行或各家銀行信用卡。信用卡圖示是用各銀行的代表色手繪，不是官方商標。</p>
+    <div class="chips" style="margin-top:10px">${['現金', '信用卡', '轉帳', '匯豐信用卡', '台新信用卡', '國泰世華信用卡', '中信信用卡', '行動支付', 'Line Pay', '街口支付', 'Apple Pay', '悠遊卡', '一卡通', '全支付'].filter((x) => !ps.includes(x)).map((x) => `<button class="chip add" data-act="addPayQuick" data-v="${esc(x)}">＋ ${esc(x)}</button>`).join('')}</div>` };
 };
 const setPays = (p) => saveSettings({ pays: p });
+ACT.payIconPick = (el) => {
+  const name = (getSettings().pays || [])[+el.dataset.i]; if (!name) return;
+  const cur = payKindOf(name, (getSettings().payIcons || {})[name]);
+  openSheet({ render: () => `<div class="row between"><h3>${esc(name)} 的圖示</h3><button class="iconbtn" data-act="closeSheet">${icon('close')}</button></div>
+    <div class="paygrid">${PAY_KINDS.map(([k, l]) => `<button class="paybtn ${cur === k ? 'on' : ''}" data-act="paySetIcon" data-name="${esc(name)}" data-v="${k}">${payIconSvg(k, 40)}<span>${l}</span></button>`).join('')}</div>` });
+};
+ACT.paySetIcon = (el) => { const pi = { ...(getSettings().payIcons || {}) }; pi[el.dataset.name] = { kind: el.dataset.v }; saveSettings({ payIcons: pi }); closeSheet(); toast('圖示已更新'); };
 ACT.addPay = () => { const v = $('#newPay').value.trim(); if (!v) return toast('請輸入名稱'); const ps = getSettings().pays || []; if (ps.includes(v)) return toast('已經有了'); setPays([...ps, v]); toast('已加入'); };
 ACT.addPayQuick = (el) => { const ps = getSettings().pays || []; if (!ps.includes(el.dataset.v)) setPays([...ps, el.dataset.v]); };
 ACT.delPay = (el) => { const p = [...(getSettings().pays || [])]; const n = p[+el.dataset.i]; if (!confirm(`刪除「${n}」？\n舊紀錄上的付款方式文字會保留。`)) return; p.splice(+el.dataset.i, 1); setPays(p); };
@@ -505,7 +513,9 @@ ACT.payRename = (el) => {
   const p = [...(getSettings().pays || [])]; const i = +el.dataset.i, old = p[i];
   const n = (prompt('新名稱', old) || '').trim(); if (!n || n === old) return;
   if (p.includes(n)) return toast('已經有這個名稱');
-  p[i] = n; setPays(p);
+  p[i] = n;
+  const pi = { ...(getSettings().payIcons || {}) }; if (pi[old]) { pi[n] = pi[old]; delete pi[old]; }
+  saveSettings({ pays: p, payIcons: pi });
   const olds = allRealExpenses().filter((e) => e.pay === old);
   if (olds.length && confirm(`要把舊紀錄裡 ${olds.length} 筆「${old}」也改成「${n}」嗎？`)) olds.forEach((e) => saveExpense({ ...e, pay: n }));
   list('fixed').filter((f) => f.pay === old).forEach((f) => put('fixed', { ...f, pay: n }));

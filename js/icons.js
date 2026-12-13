@@ -118,3 +118,63 @@ export function avatar(kind, color, size = 40) {
 }
 
 export const CAT_ICON_CHOICES = ['bowl','coffee','cart','bag','house','bolt','drop','flame','phone','wifi','car','bus','fuel','shirt','lipstick','scissors','heart','pill','book','cap','gift','ticket','plane','paw','bottle','dumbbell','wrench','sofa','tv','washer','fridge','aircon','fan','laptop','shield','piggy','stock','receipt','coin','umbrella','plant','game','music','camera','calendar','hands','box','sparkle'];
+
+// ================= 付款方式圖示（手繪） =================
+// 信用卡只用各銀行的「代表色＋簡稱」手繪成卡片，不是官方商標
+export const BANK_CARDS = {
+  hsbc:    { label: '匯豐', fill: '#D9342B', ink: '#FFFFFF', stripe: '#FFFFFF' },
+  taishin: { label: '台新', fill: '#3A3A40', ink: '#FFFFFF', stripe: '#E8443A' },
+  cathay:  { label: '國泰', fill: '#1FA463', ink: '#FFFFFF', stripe: '#BFE8CF' },
+  ctbc:    { label: '中信', fill: '#0E7C6B', ink: '#FFFFFF', stripe: '#E5484D' },
+  card:    { label: '',     fill: '#C3B4EA', ink: '#1C2A48', stripe: '#FFFFFF' },
+};
+export const PAY_KINDS = [
+  ['cash', '現金（美金鈔票）'], ['bank', '轉帳（銀行）'], ['card', '信用卡'], ['hsbc', '匯豐信用卡'], ['taishin', '台新信用卡'],
+  ['cathay', '國泰世華信用卡'], ['ctbc', '中信信用卡'], ['phone', '行動支付'], ['wallet', '錢包'],
+];
+const W = 'fill="none" stroke="#1C2A48" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#wob)"';
+export function payKindOf(name, meta) {
+  if (meta && meta.kind) return meta.kind;
+  const n = String(name || '');
+  if (/現金|cash/i.test(n)) return 'cash';
+  if (/匯豐|hsbc/i.test(n)) return 'hsbc';
+  if (/台新/.test(n)) return 'taishin';
+  if (/國泰/.test(n)) return 'cathay';
+  if (/中信|中國信託|ctbc/i.test(n)) return 'ctbc';
+  if (/轉帳|匯款|銀行|ATM/i.test(n)) return 'bank';
+  if (/信用卡|卡$/.test(n) && !/悠遊|一卡通/.test(n)) return 'card';
+  if (/pay|支付|街口|悠遊|一卡通|行動/i.test(n)) return 'phone';
+  return 'wallet';
+}
+export function payIconSvg(kind, size = 28) {
+  const s = size;
+  if (kind === 'cash') // 美金鈔票
+    return `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M3 9.6c8.7-.5 17.3-.5 26 0 .4 4.3.4 8.5 0 12.8-8.7.5-17.3.5-26 0-.4-4.3-.4-8.5 0-12.8z" fill="#CFE6C2"/>
+      <g ${W}><path d="M3 9.6c8.7-.5 17.3-.5 26 0 .4 4.3.4 8.5 0 12.8-8.7.5-17.3.5-26 0-.4-4.3-.4-8.5 0-12.8z"/>
+      <path d="M5.4 11.6c7-.3 14.1-.3 21.2 0 .2 2.9.2 5.9 0 8.8-7.1.3-14.1.3-21.2 0-.2-2.9-.2-5.9 0-8.8z" stroke-width=".8" stroke-dasharray="1.2 1.2"/>
+      <ellipse cx="16" cy="16" rx="4.6" ry="4.3" fill="#F5FAF1"/></g>
+      <text x="16" y="19.4" text-anchor="middle" font-family="Caveat,cursive" font-weight="700" font-size="10" fill="#2F6B3A">$</text>
+      <text x="7.6" y="15" text-anchor="middle" font-family="Caveat,cursive" font-weight="700" font-size="4.6" fill="#2F6B3A">1</text>
+      <text x="24.4" y="21.4" text-anchor="middle" font-family="Caveat,cursive" font-weight="700" font-size="4.6" fill="#2F6B3A">1</text></svg>`;
+  if (kind === 'bank') // 銀行建築
+    return `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M4.6 12.2L16 5.2l11.4 7z" fill="#9CCBEB"/><path d="M5 25.4c7.3-.3 14.7-.3 22 0v2.2c-7.3.3-14.7.3-22 0z" fill="#9CCBEB"/>
+      <g ${W}><path d="M4.6 12.2L16 5.2l11.4 7c-7.6.3-15.2.3-22.8 0z"/><path d="M5.6 14.4c6.9-.3 13.9-.3 20.8 0"/>
+      <path d="M8.4 15.4c-.2 3.2-.2 6.4 0 9.6M13.2 15.4c-.2 3.2-.2 6.4 0 9.6M18.8 15.4c.2 3.2.2 6.4 0 9.6M23.6 15.4c.2 3.2.2 6.4 0 9.6"/>
+      <path d="M5 25.4c7.3-.3 14.7-.3 22 0v2.2c-7.3.3-14.7.3-22 0z"/><circle cx="16" cy="10.2" r="1.3"/></g></svg>`;
+  if (BANK_CARDS[kind]) { // 信用卡
+    const b = BANK_CARDS[kind];
+    return `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M3.4 8.4c8.4-.4 16.8-.4 25.2 0 .4 5.1.4 10.1 0 15.2-8.4.4-16.8.4-25.2 0-.4-5.1-.4-10.1 0-15.2z" fill="${b.fill}"/>
+      <path d="M3.3 11.6c8.5.2 16.9.2 25.4 0v1.6c-8.5.2-16.9.2-25.4 0z" fill="${b.stripe}" opacity=".85"/>
+      <path d="M6.4 15.6c1.7-.1 3.4-.1 5.1 0 .1 1.2.1 2.4 0 3.6-1.7.1-3.4.1-5.1 0-.1-1.2-.1-2.4 0-3.6z" fill="#F3D46A"/>
+      <g ${W}><path d="M3.4 8.4c8.4-.4 16.8-.4 25.2 0 .4 5.1.4 10.1 0 15.2-8.4.4-16.8.4-25.2 0-.4-5.1-.4-10.1 0-15.2z"/>
+      <path d="M6.4 15.6c1.7-.1 3.4-.1 5.1 0 .1 1.2.1 2.4 0 3.6-1.7.1-3.4.1-5.1 0-.1-1.2-.1-2.4 0-3.6z" stroke-width="1"/></g>
+      ${b.label ? `<text x="25.6" y="21.2" text-anchor="end" font-family="'Noto Sans TC',sans-serif" font-weight="700" font-size="5.6" fill="${b.ink}">${b.label}</text>`
+        : `<path d="M18 20.2c2.6-.1 5.2-.1 7.6 0" ${W} stroke="${b.ink}"/>`}</svg>`;
+  }
+  if (kind === 'phone') return icon('phone', { size: s, color: 'aqua' });
+  if (kind === 'ticket') return icon('ticket', { size: s, color: 'lemon' });
+  return icon('wallet', { size: s, color: 'peach' });
+}

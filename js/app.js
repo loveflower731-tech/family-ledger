@@ -1,6 +1,6 @@
 // 主程式：路由、首頁、明細、記帳表單、分析
 import { S, initStore, onChange, getSettings, saveSettings, saveExpense, deleteExpense, list, signIn, put } from './store.js';
-import { ACT, PAGES, UI, SH, $, esc, go, toast, openSheet, refreshSheet, closeSheet, setRender, bindGlobal, catIcon, catName, memAv, memName, fmtDay, fmtMonth, seg, swatchDot, icon, avatar, col } from './ui.js';
+import { ACT, PAGES, UI, SH, $, esc, go, toast, openSheet, refreshSheet, closeSheet, setRender, bindGlobal, catIcon, catName, memAv, memName, fmtDay, fmtMonth, seg, swatchDot, icon, avatar, col, payIcon } from './ui.js';
 import * as C from './calc.js';
 import { cartTreemap, barsCompare, stackedYears, lineChart, cheesePie, progress } from './charts.js';
 import { drawMemberSheet } from './member-sheet.js';
@@ -135,7 +135,7 @@ ACT.useTpl = (el) => { const t = UI.homeFreq[+el.dataset.i]; openExpense({ cat: 
 export function rowHtml(e) {
   const tag = e.virtual ? `<span class="badge ${e.virtual}">${{ fixed: '固定', amort: '攤提', repair: '維修', voucher: '禮券' }[e.virtual]}</span>` : C.isVoucherPay(e.pay) ? `<span class="badge voucher">用券</span>` : '';
   const act = e.virtual ? `data-act="openVirtual" data-kind="${e.virtual}" data-src="${e.src}"` : `data-act="editExpense" data-id="${e.id}" data-date="${e.date}"`;
-  return `<div class="li tap" ${act}>${catIcon(e.cat, 34)}<div class="grow"><div class="t">${esc(e.note || catName(e.cat))}${tag}</div><div class="d">${memAv(e.member, 16)} ${esc(catName(e.cat, e.sub))}${e.pay ? ' · ' + esc(C.payLabel(e.pay)) : ''}${e.face ? ` · 券面 ${money(e.face)}` : ''}</div></div><div class="amt">${money(e.amount)}</div></div>`;
+  return `<div class="li tap" ${act}>${catIcon(e.cat, 34)}<div class="grow"><div class="t">${esc(e.note || catName(e.cat))}${tag}</div><div class="d">${memAv(e.member, 16)} ${esc(catName(e.cat, e.sub))}${e.pay ? ` · ${payIcon(e.pay, 16)}${esc(C.payLabel(e.pay))}` : ''}${e.face ? ` · 券面 ${money(e.face)}` : ''}</div></div><div class="amt">${money(e.amount)}</div></div>`;
 }
 ACT.openVirtual = (el) => go({ fixed: 'fixed', amort: 'appliances', repair: 'appliances', voucher: 'vouchers' }[el.dataset.kind]);
 
@@ -202,11 +202,11 @@ function expenseSheet(sh) {
   ${cur ? `<label class="f">細項</label><div class="chips">${(cur.subs || []).map((s) => `<button class="chip ${f.sub === s ? 'on' : ''}" data-act="fSub" data-v="${esc(s)}">${esc(s)}</button>`).join('')}<button class="chip add" data-act="fAddSub">＋ 細項</button></div>` : ''}
   <label class="f">誰花的</label>
   <div class="memgrid">${members().map((m) => `<button class="membtn ${f.member === m.id ? 'on' : ''}" data-act="fMem" data-v="${m.id}">${avatar(m.avatar, m.color, 40)}<span>${esc(m.name)}</span></button>`).join('')}</div>
-  <div class="frow">
-    <div><label class="f">日期</label><input type="date" class="in" value="${f.date}" data-bind="date"></div>
-    <div><label class="f">付款方式</label><select class="in" data-bind="pay" data-refresh><option value="">—</option>${pays.map((p) => `<option ${f.pay === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
-      ${vs.length ? `<optgroup label="禮券">${vs.map((v) => { const st = C.voucherStats(v); const own = sh.existing && sh.existing.pay === 'v:' + v.id ? +sh.existing.amount : 0; return `<option value="v:${v.id}" ${f.pay === 'v:' + v.id ? 'selected' : ''}>${esc(v.name)}（餘 ${money(st.balance + own)}）</option>`; }).join('')}</optgroup>` : ''}</select></div>
-  </div>
+  <label class="f">付款方式 <span class="tiny">（再點一次可取消）</span></label>
+  <div class="paygrid">${pays.map((p) => `<button class="paybtn ${f.pay === p ? 'on' : ''}" data-act="fPay" data-v="${esc(p)}">${payIcon(p, 34)}<span>${esc(p)}</span></button>`).join('')}
+    ${vs.map((v) => { const st = C.voucherStats(v); const own = sh.existing && sh.existing.pay === 'v:' + v.id ? +sh.existing.amount : 0; return `<button class="paybtn ${f.pay === 'v:' + v.id ? 'on' : ''}" data-act="fPay" data-v="v:${v.id}">${payIcon('v:' + v.id, 34)}<span>${esc(v.name)}<small>餘 ${money(st.balance + own)}</small></span></button>`; }).join('')}
+    <button class="paybtn add" data-go="pays">${icon('plus', { size: 30, color: 'stone' })}<span>管理</span></button></div>
+  <label class="f">日期</label><input type="date" class="in" value="${f.date}" data-bind="date">
   ${C.isVoucherPay(f.pay) ? `<div class="card soft tint-lemon small" style="margin:10px 0 0;padding:10px 12px">${icon('ticket', { size: 20 })} 用禮券付：金額請填<b>券面金額</b>。買券那筆不用記成支出，系統只在用券時算花費，不會重複。</div>` : ''}
   <label class="f">備註</label><input class="in" placeholder="例如：全聯、晚餐火鍋" value="${esc(f.note)}" data-bind="note">
   <div class="sheet-actions">
@@ -217,6 +217,7 @@ function expenseSheet(sh) {
 ACT.fCat = (el) => { if (SH.f.cat !== el.dataset.v) SH.f.sub = ''; SH.f.cat = el.dataset.v; refreshSheet(); };
 ACT.fSub = (el) => { SH.f.sub = SH.f.sub === el.dataset.v ? '' : el.dataset.v; refreshSheet(); };
 ACT.fMem = (el) => { SH.f.member = el.dataset.v; refreshSheet(); };
+ACT.fPay = (el) => { SH.f.pay = SH.f.pay === el.dataset.v ? '' : el.dataset.v; refreshSheet(); };
 ACT.fAddSub = () => {
   const name = (prompt('新增細項名稱') || '').trim(); if (!name) return;
   const c = { ...catMap()[SH.f.cat] }; c.subs = [...new Set([...(c.subs || []), name])]; put('categories', c);
@@ -417,7 +418,16 @@ export function openCatDrill(catId, from, to) {
 
 // ================= 啟動 =================
 bindGlobal();
-onChange(() => { render(); if (SH && SH.live) refreshSheet(); });
+onChange(() => {
+  const st = getSettings();
+  if (st.id && !st.payV2 && (S.mode === 'local' || S.status === 'synced')) {
+    const add = ['匯豐信用卡', '台新信用卡', '國泰世華信用卡', '中信信用卡'];
+    const p = [...(st.pays || [])]; const at = p.indexOf('信用卡');
+    const fresh = add.filter((x) => !p.includes(x)); p.splice(at >= 0 ? at + 1 : p.length, 0, ...fresh);
+    saveSettings({ pays: p, payV2: true }); return;
+  }
+  render(); if (SH && SH.live) refreshSheet();
+});
 window.addEventListener('hashchange', () => { closeSheet(); render(); window.scrollTo(0, 0); });
 let rT; window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(render, 200); });
 initStore();

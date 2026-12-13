@@ -1,6 +1,13 @@
 // 共用 UI 小工具：跳出抽屜、提示、事件委派
 import { icon, avatar, col } from './icons.js';
 import { catMap, memberMap } from './calc.js';
+import { getSettings } from './store.js';
+import { payIconSvg, payKindOf } from './icons.js';
+export function payIcon(p, size = 24) {
+  if (!p) return '';
+  if (String(p).startsWith('v:')) return payIconSvg('ticket', size);
+  return payIconSvg(payKindOf(p, (getSettings().payIcons || {})[p]), size);
+}
 
 export const ACT = {};      // data-act 動作表
 export const PAGES = {};    // 路由表：name -> () => ({html, after})
