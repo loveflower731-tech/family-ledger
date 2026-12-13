@@ -14,7 +14,7 @@ const NAV = [
 ];
 const SIDE = [
   ['home', '首頁', 'house'], ['records', '支出明細', 'list'], ['analysis', '支出分析', 'pie'], ['fixed', '固定支出', 'repeat'],
-  ['appliances', '家電', 'washer'], ['vouchers', '禮券', 'ticket'], ['assets', '股票與保險', 'stock'], ['more', '更多設定', 'gear'],
+  ['appliances', '家電', 'washer'], ['vouchers', '禮券', 'ticket'], ['pays', '付款方式', 'wallet'], ['assets', '股票與保險', 'stock'], ['more', '更多設定', 'gear'],
 ];
 function route() { return (location.hash.replace(/^#\/?/, '') || 'home').split('?')[0]; }
 function renderNav(r) {
