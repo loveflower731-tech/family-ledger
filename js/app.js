@@ -133,11 +133,12 @@ PAGES.home = () => {
 ACT.useTpl = (el) => { const t = UI.homeFreq[+el.dataset.i]; openExpense({ cat: t.cat, sub: t.sub || '', note: t.note || '', member: t.member, pay: t.pay || '', amount: t.amount }); };
 
 export function rowHtml(e) {
-  const tag = e.virtual ? `<span class="badge ${e.virtual}">${{ fixed: '固定', amort: '攤提', repair: '維修', voucher: '禮券' }[e.virtual]}</span>` : C.isVoucherPay(e.pay) ? `<span class="badge voucher">用券</span>` : '';
+  const memo = !e.virtual && C.isVoucherPay(e.pay);
+  const tag = e.virtual ? `<span class="badge ${e.virtual}">${{ fixed: '固定', amort: '攤提', repair: '維修', vbuy: '買券' }[e.virtual] || ''}</span>` : memo ? `<span class="badge voucher">禮券消費・不計入</span>` : '';
   const act = e.virtual ? `data-act="openVirtual" data-kind="${e.virtual}" data-src="${e.src}"` : `data-act="editExpense" data-id="${e.id}" data-date="${e.date}"`;
-  return `<div class="li tap" ${act}>${catIcon(e.cat, 34)}<div class="grow"><div class="t">${esc(e.note || catName(e.cat))}${tag}</div><div class="d">${memAv(e.member, 16)} ${esc(catName(e.cat, e.sub))}${e.pay ? ` · ${payIcon(e.pay, 16)}${esc(C.payLabel(e.pay))}` : ''}${e.face ? ` · 券面 ${money(e.face)}` : ''}</div></div><div class="amt">${money(e.amount)}</div></div>`;
+  return `<div class="li tap" ${act}>${catIcon(e.cat, 34)}<div class="grow"><div class="t">${esc(e.note || catName(e.cat))}${tag}</div><div class="d">${memAv(e.member, 16)} ${esc(catName(e.cat, e.sub))}${e.pay ? ` · ${payIcon(e.pay, 16)}${esc(C.payLabel(e.pay))}` : ''}</div></div><div class="amt ${memo ? 'memo' : ''}">${memo ? '券 ' : ''}${money(e.amount)}</div></div>`;
 }
-ACT.openVirtual = (el) => go({ fixed: 'fixed', amort: 'appliances', repair: 'appliances', voucher: 'vouchers' }[el.dataset.kind]);
+ACT.openVirtual = (el) => go({ fixed: 'fixed', amort: 'appliances', repair: 'appliances', vbuy: 'vouchers' }[el.dataset.kind]);
 
 // ================= 明細 =================
 PAGES.records = () => {
@@ -146,7 +147,13 @@ PAGES.records = () => {
   let arr = entries(ms, me, { member: R.member }).filter((e) => R.auto ? e.virtual !== 'amort' : !e.virtual);
   if (R.cat) arr = arr.filter((e) => e.cat === R.cat);
   if (R.q) { const q = R.q.toLowerCase(); arr = arr.filter((e) => [e.note, e.sub, catName(e.cat), C.payLabel(e.pay), String(Math.round(e.amount))].join(' ').toLowerCase().includes(q)); }
+  let memos = C.voucherUses(ms, me, R.member);
+  if (R.cat) memos = memos.filter((e) => e.cat === R.cat);
+  if (R.q) { const q = R.q.toLowerCase(); memos = memos.filter((e) => [e.note, e.sub, catName(e.cat), C.payLabel(e.pay), String(Math.round(e.amount))].join(' ').toLowerCase().includes(q)); }
+  const memoSum = sum(memos);
+  arr = arr.concat(memos);
   arr.sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
+  const real = (xs) => xs.filter((e) => !e.memo);
   const days = {};
   arr.forEach((e) => (days[e.date] ||= []).push(e));
   const html = `
@@ -154,7 +161,7 @@ PAGES.records = () => {
   <div class="card">
     <div class="row between">
       <div class="monthnav"><button class="iconbtn" data-act="recMonth" data-d="-1">${icon('left')}</button><b>${fmtMonth(R.month)}</b><button class="iconbtn" data-act="recMonth" data-d="1">${icon('right')}</button></div>
-      <div style="text-align:right"><div class="tiny muted">${arr.length} 筆合計</div><div class="hand" style="font-size:30px;font-weight:700;line-height:1">${money(sum(arr))}</div></div>
+      <div style="text-align:right"><div class="tiny muted">${real(arr).length} 筆合計</div><div class="hand" style="font-size:30px;font-weight:700;line-height:1">${money(sum(real(arr)))}</div>${memoSum ? `<div class="tiny muted">${icon('ticket', { size: 14 })} 另有禮券消費 ${money(memoSum)}</div>` : ''}</div>
     </div>
     <div class="row" style="margin-top:10px">${icon('search', { size: 22 })}<input id="recq" class="in" placeholder="搜尋備註、分類、金額…" value="${esc(R.q)}" data-ui="records.q" data-live></div>
     <div class="chips" style="margin-top:10px">
@@ -166,7 +173,7 @@ PAGES.records = () => {
       <label class="check" style="margin:0"><input type="checkbox" data-ui="records.auto" ${R.auto ? 'checked' : ''}> 含固定支出/維修</label>
     </div>
   </div>
-  ${Object.keys(days).length ? Object.entries(days).map(([d, es]) => `<div class="day-h"><span>${fmtDay(d)}</span><b>${money(sum(es))}</b></div><div class="card soft" style="padding:4px 12px;margin-bottom:6px">${es.map(rowHtml).join('')}</div>`).join('')
+  ${Object.keys(days).length ? Object.entries(days).map(([d, es]) => `<div class="day-h"><span>${fmtDay(d)}</span><b>${money(sum(real(es)))}</b></div><div class="card soft" style="padding:4px 12px;margin-bottom:6px">${es.map(rowHtml).join('')}</div>`).join('')
     : (R.q || R.cat || R.member !== 'all') ? `<div class="card soft empty"><div class="hand">找不到符合的紀錄</div><div class="small">換個關鍵字或篩選試試</div></div>`
     : `<div class="card soft empty"><div class="hand">這個月還是一張白紙</div><button class="btn pri" style="margin-top:12px" data-act="newExpense">${icon('plus', { size: 20 })} 記一筆</button></div>`}
   <div class="row" style="justify-content:center;margin-top:14px"><button class="btn ghost sm" data-act="exportCSVMonth">${icon('download', { size: 18 })} 匯出本月 CSV</button></div>`;
@@ -207,7 +214,7 @@ function expenseSheet(sh) {
     ${vs.map((v) => { const st = C.voucherStats(v); const own = sh.existing && sh.existing.pay === 'v:' + v.id ? +sh.existing.amount : 0; return `<button class="paybtn ${f.pay === 'v:' + v.id ? 'on' : ''}" data-act="fPay" data-v="v:${v.id}">${payIcon('v:' + v.id, 34)}<span>${esc(v.name)}<small>餘 ${money(st.balance + own)}</small></span></button>`; }).join('')}
     <button class="paybtn add" data-go="pays">${icon('plus', { size: 30, color: 'stone' })}<span>管理</span></button></div>
   <label class="f">日期</label><input type="date" class="in" value="${f.date}" data-bind="date">
-  ${C.isVoucherPay(f.pay) ? `<div class="card soft tint-lemon small" style="margin:10px 0 0;padding:10px 12px">${icon('ticket', { size: 20 })} 用禮券付：金額請填<b>券面金額</b>。買券那筆不用記成支出，系統只在用券時算花費，不會重複。</div>` : ''}
+  ${C.isVoucherPay(f.pay) ? `<div class="card soft tint-lemon small" style="margin:10px 0 0;padding:10px 12px">${icon('ticket', { size: 20 })} 用禮券付：這筆會記成「禮券消費」備忘，<b>不計入支出</b>（買券刷卡時已經算過了）。分類照實際買的東西選，之後可以看禮券都買了什麼。</div>` : ''}
   <label class="f">備註</label><input class="in" placeholder="例如：全聯、晚餐火鍋" value="${esc(f.note)}" data-bind="note">
   <div class="sheet-actions">
     ${sh.existing ? `<button class="btn danger" data-act="fDelete">${icon('trash', { size: 20 })} 刪除</button>` : `<button class="btn" data-act="fSave" data-next="1">存了再記</button>`}
@@ -306,6 +313,9 @@ PAGES.analysis = () => {
     UI.drillRange = [`${years[0]}-01-01`, `${A.year}-12-31`];
   }
 
+  const NN = { y3: 3, y5: 5, y10: 10 }[A.mode];
+  const vrange = A.mode === 'month' ? monthRange(A.month) : A.mode === 'year' ? yearRange(A.year) : [`${A.year - NN + 1}-01-01`, `${A.year}-12-31`];
+  body += voucherMemo(vrange, A.member);
   const html = `
   <div class="hdr"><div><div class="sub">where did it go?</div><h1>支出分析</h1></div>${syncPill()}</div>
   <div class="card">
@@ -360,6 +370,19 @@ function memberReport(after, mode) {
 }
 ACT.anRep = (el) => { UI.analysis.rep = el.dataset.v; render(); };
 ACT.anSpan = (el) => { UI.analysis.span = +el.dataset.v; render(); };
+// 禮券消費備忘：不計入支出，只看禮券都買了什麼
+function voucherMemo([from, to], member) {
+  const us = C.voucherUses(from, to, member);
+  if (!us.length) return '';
+  const cm = catMap();
+  const g = Object.entries(groupBy(us, 'cat')).sort((a, b) => b[1] - a[1]);
+  const T = sum(us);
+  return `<h2 class="sec">${icon('ticket', { size: 24, color: 'lemon' })} 禮券消費 <span class="hand">備忘・不計入上面的支出</span></h2>
+  <div class="card tint-lemon"><div class="row between"><span class="small muted">這段期間用禮券買了</span><b class="hand" style="font-size:28px">${money(T)}</b></div>
+  ${g.map(([id, v]) => `<div style="margin:6px 0"><div class="row between small"><span>${swatchDot((cm[id] || {}).color)}${esc((cm[id] || {}).name || '未分類')}</span><span class="hand" style="font-size:18px">${money(v)} · ${Math.round((v / T) * 100)}%</span></div>
+    <div style="height:8px;border:1.2px solid var(--ink);border-radius:6px;overflow:hidden;background:#fff"><div style="height:100%;width:${(v / T) * 100}%;background:${col((cm[id] || {}).color || 'lemon')}"></div></div></div>`).join('')}
+  <div class="tiny muted" style="margin-top:6px">買禮券時刷卡的金額已經算在「禮券」分類裡，所以這些不會重複計算。</div></div>`;
+}
 function kpiRow(items) {
   return `<div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">${items.map(([k, v, p]) => `<div class="card stat soft"><div class="k">${k}</div><div class="v ${p == null ? '' : p > 0 ? 'up' : 'down'}">${v}</div></div>`).join('')}</div>`;
 }

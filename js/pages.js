@@ -202,12 +202,12 @@ PAGES.vouchers = () => {
   const saved = stats.reduce((s, [, st]) => s + st.saved, 0);
   return { html: `${back()}${hdr('禮券', 'prepaid, not spent')}
     <div class="card tint-lemon small">
-      <b>${icon('ticket', { size: 22 })} 怎麼記才不會重複？</b>
-      <p style="margin:6px 0 0">① <b>買券</b>：在這裡新增，這是把錢「換成券」，<b>不算支出</b>。<br>
-      ② <b>用券買東西</b>：照平常記一筆（分類選日用採買等），付款方式選這張禮券，這時才算支出。<br>
-      ③ 折價買券（例如 $9,500 買 $10,000）時，用券的支出會自動按實付比例折算。<br>
-      ④ 用不完過期了，按「餘額作廢」，剩下的錢才算成損失。</p>
-      <p class="tiny muted" style="margin:6px 0 0">以前已經把「買券」記成支出的話，請到明細刪掉那筆，改在這裡新增。</p>
+      <b>${icon('ticket', { size: 22 })} 禮券怎麼記？</b>
+      <p style="margin:6px 0 0">① <b>買券</b>：在這裡按「買了一批禮券」，填實際刷了多少、用哪張卡付。<b>這筆當下就算進支出</b>（分類是「禮券」），跟信用卡帳單對得起來。<br>
+      ② <b>用券買東西</b>：照平常記一筆，付款方式選這張禮券。這筆只記成<b>「禮券消費」備忘，不計入支出</b>，不會重複。<br>
+      ③ 分析頁會另外列出「禮券消費」都買了什麼分類，方便以後回頭看。<br>
+      ④ 用不完或過期，按「餘額作廢」把剩餘歸零就好（錢在買券時已經算過了）。</p>
+      <p class="tiny muted" style="margin:6px 0 0">以前已經把「買券」手動記成一筆支出的話，請到明細刪掉那筆，改在這裡新增，才不會算兩次。</p>
     </div>
     <div class="grid2"><div class="card stat tint-mint"><div class="k">券內剩餘</div><div class="v">${money(bal)}</div></div><div class="card stat soft"><div class="k">折價省下</div><div class="v">${money(saved)}</div></div></div>
     <button class="btn pri block" data-act="newVoucher">${icon('plus', { size: 20 })} 買了一批禮券</button>
@@ -221,19 +221,24 @@ PAGES.vouchers = () => {
 };
 ACT.newVoucher = () => {
   const vs = C.vouchers().filter((v) => !v.archived);
-  const f = { vid: vs[0] ? vs[0].id : '_new', name: '', member: 'm_both', date: today(), paid: '', face: '', note: '' };
+  const pays = getSettings().pays || [];
+  const f = { vid: vs[0] ? vs[0].id : '_new', name: '', member: 'm_both', date: today(), paid: '', face: '', note: '', pay: pays.find((p) => /信用卡/.test(p)) || pays[0] || '' };
   openSheet({ f, render: (sh) => `
     <div class="row between"><h3>${icon('ticket', { size: 30, color: 'lemon' })} 買了一批禮券</h3><button class="iconbtn" data-act="closeSheet">${icon('close')}</button></div>
-    <p class="small muted" style="margin:0">這不是支出，只是把錢換成券。用券買東西時再記帳。</p>
+    <p class="small muted" style="margin:0">這筆會照「實際付的錢」算進當天支出。之後用券購物只記備忘，不再重複算。</p>
     <label class="f">哪一種券</label>
     <div class="chips">${vs.map((v) => `<button class="chip ${sh.f.vid === v.id ? 'on' : ''}" data-act="vPick" data-v="${v.id}">${esc(v.name)}</button>`).join('')}<button class="chip ${sh.f.vid === '_new' ? 'on' : ''}" data-act="vPick" data-v="_new">＋ 新的券種</button></div>
     ${sh.f.vid === '_new' ? `<label class="f">券的名稱</label><input class="in" placeholder="例如：全聯禮券、家樂福禮券" value="${esc(sh.f.name)}" data-bind="name">` : ''}
     <div class="frow"><div><label class="f">券面總額</label><input class="in" inputmode="decimal" placeholder="例如 10000" value="${esc(sh.f.face)}" data-bind="face"></div>
-      <div><label class="f">實際付了多少</label><input class="in" inputmode="decimal" placeholder="同券面可空白" value="${esc(sh.f.paid)}" data-bind="paid"></div></div>
+      <div><label class="f">實際刷了多少（計入支出）</label><input class="in" inputmode="decimal" placeholder="同券面可空白" value="${esc(sh.f.paid)}" data-bind="paid"></div></div>
+    <label class="f">用什麼付的</label>
+    <div class="paygrid">${(getSettings().pays || []).map((p) => `<button class="paybtn ${sh.f.pay === p ? 'on' : ''}" data-act="vbPay" data-v="${esc(p)}">${payIcon(p, 32)}<span>${esc(p)}</span></button>`).join('')}</div>
+    <label class="f">誰買的</label>${memPicker(sh.f)}
     <div class="frow"><div><label class="f">購買日期</label><input class="in" type="date" value="${sh.f.date}" data-bind="date"></div><div><label class="f">備註</label><input class="in" placeholder="例如：公司福委會" value="${esc(sh.f.note)}" data-bind="note"></div></div>
     <div class="sheet-actions"><button class="btn pri" data-act="saveVoucherBuy">${icon('check', { size: 20 })} 儲存</button></div>` });
 };
 ACT.vPick = (el) => { SH.f.vid = el.dataset.v; refreshSheet(); };
+ACT.vbPay = (el) => { SH.f.pay = SH.f.pay === el.dataset.v ? '' : el.dataset.v; refreshSheet(); };
 ACT.saveVoucherBuy = () => {
   const f = SH.f; const face = +f.face, paid = f.paid === '' ? face : +f.paid;
   if (!(face > 0)) return toast('請填券面總額');
@@ -241,7 +246,7 @@ ACT.saveVoucherBuy = () => {
   let v;
   if (f.vid === '_new') { if (!f.name.trim()) return toast('請填券的名稱'); v = { id: uid('v'), name: f.name.trim(), color: 'lemon', member: f.member, buys: [], writeoffs: [] }; }
   else v = { ...list('vouchers').find((x) => x.id === f.vid) };
-  v.buys = [...(v.buys || []), { id: uid('b'), date: f.date || today(), face, paid, note: f.note }];
+  v.buys = [...(v.buys || []), { id: uid('b'), date: f.date || today(), face, paid, note: f.note, pay: f.pay || '', member: f.member }];
   v.archived = false;
   put('vouchers', v); closeSheet(); toast(`${v.name} +${money(face)}`);
 };
@@ -251,10 +256,10 @@ ACT.openVoucher = (el) => openSheet({ live: true, id: el.dataset.id, render: (sh
   const uses = st.uses.slice().sort((a, b) => b.date.localeCompare(a.date));
   return `<div class="row between"><h3>${icon('ticket', { size: 34, color: v.color || 'lemon' })} ${esc(v.name)}</h3><button class="iconbtn" data-act="closeSheet">${icon('close')}</button></div>
   <div class="grid3"><div class="card stat soft"><div class="k">剩餘</div><div class="v">${money(st.balance)}</div></div><div class="card stat soft"><div class="k">已用</div><div class="v">${money(st.used)}</div></div><div class="card stat soft"><div class="k">折扣</div><div class="v">${st.face ? Math.round((st.paid / st.face) * 1000) / 10 + '%' : '—'}</div></div></div>
-  <h3 style="font-size:16px">${icon('download', { size: 20 })} 買券紀錄 <span class="tiny muted">（不算支出）</span></h3>
-  <div class="card soft" style="padding:6px 12px">${(v.buys || []).slice().sort((a, b) => b.date.localeCompare(a.date)).map((b) => `<div class="li"><div class="grow"><div class="t">券面 ${money(b.face)}${b.paid !== b.face ? ` · 實付 ${money(b.paid)}` : ''}</div><div class="d">${fmtDay(b.date)}${b.note ? ' · ' + esc(b.note) : ''}</div></div><button class="iconbtn" data-act="delVBuy" data-bid="${b.id}">${icon('trash', { size: 18 })}</button></div>`).join('') || '<div class="empty small">尚無</div>'}</div>
-  <h3 style="font-size:16px">${icon('cart', { size: 20 })} 用券買了什麼 <span class="tiny muted">（這些才算支出）</span></h3>
-  <div class="card soft" style="padding:4px 12px">${uses.slice(0, 50).map((e) => rowHtml({ ...e, amount: e.amount * st.ratio, face: Math.abs(st.ratio - 1) > 1e-9 ? e.amount : 0 })).join('') || '<div class="empty small">還沒用過。記帳時付款方式選這張券就會出現在這裡</div>'}</div>
+  <h3 style="font-size:16px">${icon('download', { size: 20 })} 買券紀錄 <span class="tiny muted">（已計入支出）</span></h3>
+  <div class="card soft" style="padding:6px 12px">${(v.buys || []).slice().sort((a, b) => b.date.localeCompare(a.date)).map((b) => `<div class="li"><div class="grow"><div class="t">實付 ${money(b.paid)}${b.paid !== b.face ? ` · 券面 ${money(b.face)}` : ''}</div><div class="d">${fmtDay(b.date)}${b.pay ? ` · ${payIcon(b.pay, 16)}${esc(b.pay)}` : ''}${b.note ? ' · ' + esc(b.note) : ''}</div></div><button class="iconbtn" data-act="delVBuy" data-bid="${b.id}">${icon('trash', { size: 18 })}</button></div>`).join('') || '<div class="empty small">尚無</div>'}</div>
+  <h3 style="font-size:16px">${icon('cart', { size: 20 })} 用券買了什麼 <span class="tiny muted">（備忘，不計入）</span></h3>
+  <div class="card soft" style="padding:4px 12px">${uses.slice(0, 50).map((e) => rowHtml(e)).join('') || '<div class="empty small">還沒用過。記帳時付款方式選這張券就會出現在這裡</div>'}</div>
   ${(v.writeoffs || []).length ? `<div class="small muted">作廢紀錄：${v.writeoffs.map((w) => `${w.date} ${money(w.face)} <button class="btn sm ghost" data-act="delWriteoff" data-wid="${w.id}">復原</button>`).join('、')}</div>` : ''}
   <div class="sheet-actions">
     ${st.balance > 0 ? `<button class="btn" data-act="writeoff">${icon('close', { size: 18 })} 餘額作廢</button>` : `<button class="btn" data-act="vArchive">${v.archived ? '取消封存' : '封存（用完了）'}</button>`}
@@ -263,8 +268,8 @@ ACT.openVoucher = (el) => openSheet({ live: true, id: el.dataset.id, render: (sh
   </div>`;
 }});
 const curV = () => ({ ...list('vouchers').find((x) => x.id === SH.id) });
-ACT.delVBuy = (el) => { if (!confirm('刪除這筆買券紀錄？')) return; const v = curV(); v.buys = (v.buys || []).filter((b) => b.id !== el.dataset.bid); put('vouchers', v); };
-ACT.writeoff = () => { const v = curV(); const bal = C.voucherStats(v).balance; if (!confirm(`把「${v.name}」剩下的 ${money(bal)} 作廢？\n（過期或不會再用。這筆會算成「禮券過期」支出）`)) return; v.writeoffs = [...(v.writeoffs || []), { id: uid('w'), date: today(), face: bal }]; v.archived = true; put('vouchers', v); toast('已作廢'); };
+ACT.delVBuy = (el) => { if (!confirm('刪除這筆買券紀錄？\n它在支出裡的那筆也會一起消失。')) return; const v = curV(); v.buys = (v.buys || []).filter((b) => b.id !== el.dataset.bid); put('vouchers', v); };
+ACT.writeoff = () => { const v = curV(); const bal = C.voucherStats(v).balance; if (!confirm(`把「${v.name}」剩下的 ${money(bal)} 作廢？\n（過期或不會再用。只是把餘額歸零，不會再算一次支出）`)) return; v.writeoffs = [...(v.writeoffs || []), { id: uid('w'), date: today(), face: bal }]; v.archived = true; put('vouchers', v); toast('已作廢'); };
 ACT.delWriteoff = (el) => { const v = curV(); v.writeoffs = (v.writeoffs || []).filter((w) => w.id !== el.dataset.wid); v.archived = false; put('vouchers', v); };
 ACT.vArchive = () => { const v = curV(); v.archived = !v.archived; put('vouchers', v); };
 ACT.vRename = () => { const v = curV(); const n = (prompt('新名稱', v.name) || '').trim(); if (n) { v.name = n; put('vouchers', v); } };
@@ -530,7 +535,7 @@ const csvCell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"
 function toCSV(arr) {
   const cm = catMap(), mm = C.memberMap();
   const rows = [['日期', '金額', '分類', '細項', '成員', '付款方式', '備註', '類型']];
-  arr.sort((a, b) => a.date.localeCompare(b.date)).forEach((e) => rows.push([e.date, Math.round(e.amount * 100) / 100, (cm[e.cat] || {}).name || '', e.sub || '', (mm[e.member] || {}).name || '', C.payLabel(e.pay), e.note || '', { fixed: '固定', amort: '攤提', repair: '維修', voucher: '禮券過期' }[e.virtual] || (e.face ? '用券' : '手記')]));
+  arr.sort((a, b) => a.date.localeCompare(b.date)).forEach((e) => rows.push([e.date, Math.round(e.amount * 100) / 100, (cm[e.cat] || {}).name || '', e.sub || '', (mm[e.member] || {}).name || '', C.payLabel(e.pay), e.note || '', { fixed: '固定', amort: '攤提', repair: '維修', vbuy: '買禮券' }[e.virtual] || '手記']));
   return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\n');
 }
 ACT.exportCSV = () => download(`支出_${today()}.csv`, toCSV(C.entries('2000-01-01', today(), { amortMode: 'none' })), 'text/csv');
