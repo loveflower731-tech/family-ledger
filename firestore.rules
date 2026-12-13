@@ -1,0 +1,18 @@
+rules_version = '2';
+// 只有名單裡的 Google 帳號可以讀寫這本帳。
+// ⚠️ 請把下面兩個 email 換成老公、老婆實際登入用的 Gmail（小寫）
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isFamily() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in [
+          'husband@gmail.com',
+          'wife@gmail.com'
+        ];
+    }
+    match /households/{hid}/{document=**} {
+      allow read, write: if isFamily();
+    }
+  }
+}

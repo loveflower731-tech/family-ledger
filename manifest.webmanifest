@@ -1,0 +1,14 @@
+{
+  "name": "我們家的帳本",
+  "short_name": "家計簿",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FBF6EE",
+  "theme_color": "#FBF6EE",
+  "icons": [
+    { "src": "img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon-180.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
