@@ -150,7 +150,7 @@ h2.sec .hand{font-size:20px;color:var(--ink2);font-weight:400}
 .day-h{display:flex;justify-content:space-between;align-items:baseline;margin:16px 4px 2px;font-size:14px;color:var(--ink2)}
 .day-h b{font-family:var(--hand);font-size:20px;color:var(--ink)}
 .badge{display:inline-block;font-size:11px;padding:0 7px;border-radius:999px;border:1px solid currentColor;margin-left:6px;vertical-align:2px}
-.badge.fixed{color:#5A8FC8} .badge.amort{color:#A8885C} .badge.repair{color:#7D7689}
+.badge.fixed{color:#5A8FC8} .badge.amort{color:#A8885C} .badge.repair{color:#7D7689} .badge.voucher{color:#C9A12E}
 .mini-av{display:inline-flex;vertical-align:middle}
 
 /* ---------- 按鈕 / 標籤 ---------- */

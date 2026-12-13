@@ -162,6 +162,7 @@ export const DEFAULT_CATS = [
 export const SYS_CATS = {
   _amort: { id: '_amort', name: '家電攤提', icon: 'washer', color: 'sand', subs: [] },
   _repair: { id: '_repair', name: '家電維修', icon: 'wrench', color: 'stone', subs: [] },
+  _vloss: { id: '_vloss', name: '禮券過期', icon: 'ticket', color: 'stone', subs: [] },
 };
 export const PAY_DEFAULT = ['現金', '信用卡', '轉帳', '行動支付'];
 

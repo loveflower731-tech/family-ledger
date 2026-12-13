@@ -69,10 +69,39 @@ export function applianceEntries(fromDate, untilDate, mode) {
   return out;
 }
 
+// 禮券：買券不算支出，用券買東西時才算；若折價買券，支出按「實付/面額」比例折算
+export const vouchers = () => list('vouchers').sort((a, b) => (a.archived ? 1 : 0) - (b.archived ? 1 : 0) || String(a.name).localeCompare(String(b.name)));
+export function voucherRatio(v) {
+  const face = (v.buys || []).reduce((s, b) => s + (+b.face || 0), 0);
+  const paid = (v.buys || []).reduce((s, b) => s + (+b.paid || 0), 0);
+  return face > 0 ? paid / face : 1;
+}
+export function voucherStats(v) {
+  const face = (v.buys || []).reduce((s, b) => s + (+b.face || 0), 0);
+  const paid = (v.buys || []).reduce((s, b) => s + (+b.paid || 0), 0);
+  const uses = allRealExpenses().filter((e) => e.pay === 'v:' + v.id);
+  const used = uses.reduce((s, e) => s + (+e.amount || 0), 0);
+  const lost = (v.writeoffs || []).reduce((s, w) => s + (+w.face || 0), 0);
+  return { face, paid, ratio: face > 0 ? paid / face : 1, used, lost, uses, balance: face - used - lost, saved: face - paid };
+}
+export const isVoucherPay = (p) => !!p && p.startsWith('v:');
+export function payLabel(p) {
+  if (!isVoucherPay(p)) return p || '';
+  const v = bucket('vouchers')[p.slice(2)];
+  return (v ? v.name : '禮券');
+}
+
 // 主函式：期間內所有支出
 export function entries(fromDate, toDate, opt = {}) {
   const until = toDate < today() ? toDate : (opt.future ? toDate : today());
-  let out = allRealExpenses().filter((e) => e.date >= fromDate && e.date <= toDate);
+  const vr = {};
+  list('vouchers').forEach((v) => (vr['v:' + v.id] = voucherRatio(v)));
+  let out = allRealExpenses().filter((e) => e.date >= fromDate && e.date <= toDate)
+    .map((e) => (vr[e.pay] != null && Math.abs(vr[e.pay] - 1) > 1e-9 ? { ...e, amount: (+e.amount || 0) * vr[e.pay], face: +e.amount } : e));
+  list('vouchers').forEach((v) => (v.writeoffs || []).forEach((w) => {
+    if (w.date >= fromDate && w.date <= toDate)
+      out.push({ id: `vl:${v.id}:${w.id}`, date: w.date, amount: (+w.face || 0) * (vr['v:' + v.id] || 1), cat: '_vloss', sub: v.name, member: v.member || 'm_both', note: `${v.name} 過期/作廢`, virtual: 'voucher', src: v.id });
+  }));
   list('fixed').forEach((f) => out.push(...fixedOccurrences(f, fromDate, until)));
   if (opt.appliance !== false) out.push(...applianceEntries(fromDate, until, opt.amortMode));
   if (opt.member && opt.member !== 'all') out = out.filter((e) => e.member === opt.member);

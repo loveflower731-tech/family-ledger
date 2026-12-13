@@ -14,7 +14,7 @@ const NAV = [
 ];
 const SIDE = [
   ['home', '首頁', 'house'], ['records', '支出明細', 'list'], ['analysis', '支出分析', 'pie'], ['fixed', '固定支出', 'repeat'],
-  ['appliances', '家電', 'washer'], ['assets', '股票與保險', 'stock'], ['more', '更多設定', 'gear'],
+  ['appliances', '家電', 'washer'], ['vouchers', '禮券', 'ticket'], ['assets', '股票與保險', 'stock'], ['more', '更多設定', 'gear'],
 ];
 function route() { return (location.hash.replace(/^#\/?/, '') || 'home').split('?')[0]; }
 function renderNav(r) {
@@ -133,11 +133,11 @@ PAGES.home = () => {
 ACT.useTpl = (el) => { const t = UI.homeFreq[+el.dataset.i]; openExpense({ cat: t.cat, sub: t.sub || '', note: t.note || '', member: t.member, pay: t.pay || '', amount: t.amount }); };
 
 export function rowHtml(e) {
-  const tag = e.virtual ? `<span class="badge ${e.virtual}">${{ fixed: '固定', amort: '攤提', repair: '維修' }[e.virtual]}</span>` : '';
+  const tag = e.virtual ? `<span class="badge ${e.virtual}">${{ fixed: '固定', amort: '攤提', repair: '維修', voucher: '禮券' }[e.virtual]}</span>` : C.isVoucherPay(e.pay) ? `<span class="badge voucher">用券</span>` : '';
   const act = e.virtual ? `data-act="openVirtual" data-kind="${e.virtual}" data-src="${e.src}"` : `data-act="editExpense" data-id="${e.id}" data-date="${e.date}"`;
-  return `<div class="li tap" ${act}>${catIcon(e.cat, 34)}<div class="grow"><div class="t">${esc(e.note || catName(e.cat))}${tag}</div><div class="d">${memAv(e.member, 16)} ${esc(catName(e.cat, e.sub))}${e.pay ? ' · ' + esc(e.pay) : ''}</div></div><div class="amt">${money(e.amount)}</div></div>`;
+  return `<div class="li tap" ${act}>${catIcon(e.cat, 34)}<div class="grow"><div class="t">${esc(e.note || catName(e.cat))}${tag}</div><div class="d">${memAv(e.member, 16)} ${esc(catName(e.cat, e.sub))}${e.pay ? ' · ' + esc(C.payLabel(e.pay)) : ''}${e.face ? ` · 券面 ${money(e.face)}` : ''}</div></div><div class="amt">${money(e.amount)}</div></div>`;
 }
-ACT.openVirtual = (el) => go({ fixed: 'fixed', amort: 'appliances', repair: 'appliances' }[el.dataset.kind]);
+ACT.openVirtual = (el) => go({ fixed: 'fixed', amort: 'appliances', repair: 'appliances', voucher: 'vouchers' }[el.dataset.kind]);
 
 // ================= 明細 =================
 PAGES.records = () => {
@@ -145,7 +145,7 @@ PAGES.records = () => {
   const [ms, me] = monthRange(R.month);
   let arr = entries(ms, me, { member: R.member }).filter((e) => R.auto ? e.virtual !== 'amort' : !e.virtual);
   if (R.cat) arr = arr.filter((e) => e.cat === R.cat);
-  if (R.q) { const q = R.q.toLowerCase(); arr = arr.filter((e) => [e.note, e.sub, catName(e.cat), e.pay, String(Math.round(e.amount))].join(' ').toLowerCase().includes(q)); }
+  if (R.q) { const q = R.q.toLowerCase(); arr = arr.filter((e) => [e.note, e.sub, catName(e.cat), C.payLabel(e.pay), String(Math.round(e.amount))].join(' ').toLowerCase().includes(q)); }
   arr.sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
   const days = {};
   arr.forEach((e) => (days[e.date] ||= []).push(e));
@@ -192,6 +192,7 @@ function expenseSheet(sh) {
   const cs = cats().filter((c) => !c.hidden || c.id === f.cat);
   const cur = catMap()[f.cat];
   const pays = getSettings().pays || [];
+  const vs = C.vouchers().filter((v) => !v.archived || (f.pay === 'v:' + v.id));
   return `
   <div class="row between"><h3>${sh.existing ? '修改這筆' : '記一筆支出'}</h3><button class="iconbtn" data-act="closeSheet">${icon('close')}</button></div>
   <div class="amount-wrap"><span class="cur">$</span><input id="amt" class="amount-in" inputmode="decimal" placeholder="0" value="${esc(f.amount)}" data-bind="amount" autocomplete="off"></div>
@@ -203,8 +204,10 @@ function expenseSheet(sh) {
   <div class="memgrid">${members().map((m) => `<button class="membtn ${f.member === m.id ? 'on' : ''}" data-act="fMem" data-v="${m.id}">${avatar(m.avatar, m.color, 40)}<span>${esc(m.name)}</span></button>`).join('')}</div>
   <div class="frow">
     <div><label class="f">日期</label><input type="date" class="in" value="${f.date}" data-bind="date"></div>
-    <div><label class="f">付款方式</label><select class="in" data-bind="pay"><option value="">—</option>${pays.map((p) => `<option ${f.pay === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
+    <div><label class="f">付款方式</label><select class="in" data-bind="pay" data-refresh><option value="">—</option>${pays.map((p) => `<option ${f.pay === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+      ${vs.length ? `<optgroup label="禮券">${vs.map((v) => { const st = C.voucherStats(v); const own = sh.existing && sh.existing.pay === 'v:' + v.id ? +sh.existing.amount : 0; return `<option value="v:${v.id}" ${f.pay === 'v:' + v.id ? 'selected' : ''}>${esc(v.name)}（餘 ${money(st.balance + own)}）</option>`; }).join('')}</optgroup>` : ''}</select></div>
   </div>
+  ${C.isVoucherPay(f.pay) ? `<div class="card soft tint-lemon small" style="margin:10px 0 0;padding:10px 12px">${icon('ticket', { size: 20 })} 用禮券付：金額請填<b>券面金額</b>。買券那筆不用記成支出，系統只在用券時算花費，不會重複。</div>` : ''}
   <label class="f">備註</label><input class="in" placeholder="例如：全聯、晚餐火鍋" value="${esc(f.note)}" data-bind="note">
   <div class="sheet-actions">
     ${sh.existing ? `<button class="btn danger" data-act="fDelete">${icon('trash', { size: 20 })} 刪除</button>` : `<button class="btn" data-act="fSave" data-next="1">存了再記</button>`}
@@ -226,6 +229,11 @@ ACT.fSave = (el) => {
   if (!(amount > 0)) return toast('請輸入金額');
   if (!f.cat) return toast('請選分類');
   if (!f.date) return toast('請選日期');
+  if (C.isVoucherPay(f.pay)) {
+    const v = C.bucket('vouchers')[f.pay.slice(2)];
+    if (v) { const own = SH.existing && SH.existing.pay === f.pay ? +SH.existing.amount : 0; const bal = C.voucherStats(v).balance + own;
+      if (amount > bal + 1e-9 && !confirm(`「${v.name}」餘額只剩 ${money(bal)}，這筆 ${money(amount)} 超過了。\n\n建議：超過的部分另記一筆用現金/信用卡付。\n仍要這樣存嗎？`)) return; }
+  }
   const rec = { ...(SH.existing || {}), ...f, amount };
   saveExpense(rec, SH.oldDate);
   UI.lastDate = f.date === today() ? null : f.date; UI.lastMember = f.member; UI.lastPay = f.pay;
@@ -342,7 +350,7 @@ function memberReport(after, mode) {
     from: start.replace('-', '/'), to: end.replace('-', '/'),
     months, total: T, avg: T / N, count: real.length, change: pct(T, P), cats,
     subs: sb.map(([k, c]) => [k, c / smax]),
-    pay: Object.entries(pa).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => [k, v / pT]),
+    pay: Object.entries(pa).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => [C.payLabel(k), v / pT]),
     places: count((e) => (e.note || '').trim()).slice(0, 2).map((x) => x[0]),
     big: big ? [big.note || catName(big.cat, big.sub), +big.amount] : null,
   };

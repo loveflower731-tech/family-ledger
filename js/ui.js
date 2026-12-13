@@ -78,6 +78,7 @@ export function bindGlobal() {
       const k = el.dataset.bind;
       SH.f[k] = el.type === 'checkbox' ? el.checked : el.value;
       if (SH.onInput) SH.onInput(k, el);
+      if (el.dataset.refresh !== undefined && e.type !== 'input') refreshSheet();
       return;
     }
     const u = e.target.closest('[data-ui]');
@@ -86,7 +87,7 @@ export function bindGlobal() {
   };
   document.addEventListener('input', onInput);
   document.addEventListener('compositionend', onInput);
-  document.addEventListener('change', (e) => { const u = e.target.closest('[data-ui]'); if (u && u.dataset.live === undefined) { onInput(e); rerender(); } });
+  document.addEventListener('change', (e) => { const b = e.target.closest('[data-bind][data-refresh]'); if (b && SH) { onInput(e); return; } const u = e.target.closest('[data-ui]'); if (u && u.dataset.live === undefined) { onInput(e); rerender(); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && SH) closeSheet(); });
 }
 export { icon, avatar, col };
