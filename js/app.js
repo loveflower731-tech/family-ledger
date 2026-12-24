@@ -72,7 +72,7 @@ PAGES.home = () => {
   const cm = catMap();
   const items = Object.entries(byCat).map(([id, v]) => ({ id, value: v, label: (cm[id] || {}).name || '未分類', color: (cm[id] || {}).color || 'stone' }));
   const freq = C.frequentTemplates(6);
-  const fixed = list('fixed').filter((f) => !f.paused);
+  const fixed = list('fixed');
   const fixedThis = fixed.flatMap((f) => C.fixedOccurrences(f, ms, me)).sort((a, b) => a.date.localeCompare(b.date));
   const recent = C.bucket('exp-' + m) ? Object.values(C.bucket('exp-' + m)).concat(Object.values(C.bucket('exp-' + pm))).sort((a, b) => (b.date + (b.createdAt || 0)).localeCompare(a.date + (a.createdAt || 0))).slice(0, 5) : [];
   const amortYear = list('appliances').filter((a) => a.status !== 'retired').reduce((s, a) => s + (Number(a.price) || 0) / (Number(a.life) || 10), 0);
@@ -106,7 +106,7 @@ PAGES.home = () => {
     <div class="card soft">${fixedThis.length || fixed.length ? fixed.map((f) => {
       const due = `${m}-${C.pad(Math.min(+f.day || 1, C.daysIn(m)))}`;
       const inMonth = (C.monthDiff(f.start, m) % (+f.freq || 1) === 0) && f.start <= m && (!f.end || f.end >= m);
-      if (!inMonth) return '';
+      if (!inMonth || C.inPause(f, due)) return '';
       const done = due <= t;
       return `<div class="li">${catIcon(f.cat, 30)}<div class="grow"><div class="t">${esc(f.name)}</div><div class="d">${+due.slice(8)} 日 · ${done ? '已入帳' : '待扣'}</div></div><div class="amt ${done ? '' : 'muted'}">${money(C.fixedAmountAt(f, m))}</div></div>`;
     }).join('') || '<div class="empty small">這個月沒有固定支出</div>' : `<div class="empty"><div class="hand">房租、保險、訂閱…</div><div class="small">設定一次，每月自動記</div><button class="btn sky sm" style="margin-top:10px" data-go="fixed">去設定</button></div>`}</div>

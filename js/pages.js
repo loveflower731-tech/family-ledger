@@ -58,6 +58,14 @@ function fixedAmounts(ex, f, amount) {
   if (!ex || ex.start >= curM || !f.fromNow) return { amount, history: [] };
   return { amount: ex.amount, history: amount !== C.fixedAmountAt(ex, curM) ? [...(ex.history || []).filter((h) => h.from < curM), { from: curM, amount }] : (ex.history || []) };
 }
+// 儲存時更新暫停期間：剛暫停就從今天開始，恢復就到今天為止
+function nextPauses(ex, paused) {
+  const ps = ex ? C.fixedPauses(ex) : [];
+  const open = ps.some((p) => !p.to);
+  if (paused && !open) return [...ps, { from: today(), to: '' }];
+  if (!paused && open) return ps.map((p) => (p.to ? p : { ...p, to: today() }));
+  return ps;
+}
 PAGES.fixed = () => {
   const subsOn = list('fixed').filter((f) => isSub(f) && !subStopped(f));
   const fx = list('fixed').filter((f) => !isSub(f)).sort((a, b) => (a.paused ? 1 : 0) - (b.paused ? 1 : 0) || (a.day || 0) - (b.day || 0));
@@ -72,7 +80,7 @@ PAGES.fixed = () => {
     <div style="margin-top:14px">${fx.length ? fx.map((f) => {
       const nd = nextFixedDate(f);
       return `<div class="card soft li tap" style="padding:12px;margin-bottom:8px;${f.paused ? 'opacity:.5' : ''}" data-act="editFixed" data-id="${f.id}">${catIcon(f.cat, 40)}<div class="grow"><div class="t">${esc(f.name)} ${f.paused ? '<span class="badge">暫停</span>' : ''}</div>
-        <div class="d">${memAv(f.member, 16)} ${freqName(f.freq)} ${f.day} 日 · ${esc(catName(f.cat, f.sub))}</div><div class="d">${nd ? '下次 ' + fmtDay(nd) : f.end ? '已於 ' + f.end + ' 結束' : ''}</div></div>
+        <div class="d">${memAv(f.member, 16)} ${freqName(f.freq)} ${f.day} 日 · ${esc(catName(f.cat, f.sub))}</div><div class="d">${f.paused ? `${fmtDay((C.fixedPauses(f).find((p) => !p.to) || {}).from)} 起暫停，之前的紀錄保留` : nd ? '下次 ' + fmtDay(nd) : f.end ? '已於 ' + f.end + ' 結束' : ''}</div></div>
         <div class="amt">${money(C.fixedAmountAt(f, m))}</div></div>`;
     }).join('') : '<div class="card soft empty"><div class="hand">還沒有固定支出</div><div class="small">例如：房貸、管理費、手機費、保險</div></div>'}</div>` };
 };
@@ -92,7 +100,7 @@ ACT.editFixed = (el) => {
     <div class="frow"><div><label class="f">開始月份</label><input class="in" type="month" value="${sh.f.start}" data-bind="start"></div><div><label class="f">結束月份（可空白）</label><input class="in" type="month" value="${sh.f.end || ''}" data-bind="end"></div></div>
     <label class="f">分類</label>${catPicker(sh.f)}
     <label class="f">誰的支出</label>${memPicker(sh.f)}
-    <label class="check"><input type="checkbox" data-bind="paused" ${sh.f.paused ? 'checked' : ''}> 暫停（暫停期間不會自動入帳）</label>
+    <label class="check"><input type="checkbox" data-bind="paused" ${sh.f.paused ? 'checked' : ''}> 暫停（從今天起不自動入帳，之前的紀錄保留）</label>
     <div class="sheet-actions">${ex ? `<button class="btn danger" data-act="delFixed">${icon('trash', { size: 20 })}</button>` : ''}<button class="btn pri" data-act="saveFixed">${icon('check', { size: 20 })} 儲存</button></div>` });
 };
 ACT.saveFixed = () => {
@@ -102,7 +110,7 @@ ACT.saveFixed = () => {
   if (!(amount > 0)) return toast('請填金額');
   if (!f.cat) return toast('請選分類');
   if (!f.start) return toast('請選開始月份');
-  const rec = { ...(ex || {}), name: f.name.trim(), cat: f.cat, sub: f.sub, member: f.member, freq: String(f.freq), day: String(Math.min(31, Math.max(1, +f.day || 1))), start: f.start, end: f.end || '', pay: f.pay, note: f.note || '', paused: !!f.paused };
+  const rec = { ...(ex || {}), name: f.name.trim(), cat: f.cat, sub: f.sub, member: f.member, freq: String(f.freq), day: String(Math.min(31, Math.max(1, +f.day || 1))), start: f.start, end: f.end || '', pay: f.pay, note: f.note || '', paused: !!f.paused, pauses: nextPauses(ex, !!f.paused) };
   Object.assign(rec, fixedAmounts(ex, f, amount));
   if (!ex) rec.id = uid('f');
   put('fixed', rec); toast('已儲存'); closeSheet();
@@ -194,7 +202,7 @@ ACT.saveSub = () => {
   if (!f.start) return toast('請選開始月份');
   if (f.cat === 'c_sub' && !catMap().c_sub) put('categories', { ...SUB_CAT });
   const usd = f.cur === 'USD';
-  const rec = { ...(ex || {}), id: ex ? ex.id : uid('f'), kind: 'sub', name: String(f.name).trim(), cat: f.cat, sub: f.sub || '', member: f.member, freq: String(f.freq), day: String(Math.min(31, Math.max(1, +f.day || 1))), start: f.start, end: f.end || '', pay: f.pay || '', note: f.note || '', paused: !!f.paused, cur: f.cur, orig: usd ? String(f.orig) : '', rate: usd ? String(f.rate) : '', ...fixedAmounts(ex, f, amount) };
+  const rec = { ...(ex || {}), id: ex ? ex.id : uid('f'), kind: 'sub', name: String(f.name).trim(), cat: f.cat, sub: f.sub || '', member: f.member, freq: String(f.freq), day: String(Math.min(31, Math.max(1, +f.day || 1))), start: f.start, end: f.end || '', pay: f.pay || '', note: f.note || '', paused: !!f.paused, pauses: nextPauses(ex, !!f.paused), cur: f.cur, orig: usd ? String(f.orig) : '', rate: usd ? String(f.rate) : '', ...fixedAmounts(ex, f, amount) };
   put('fixed', rec);
   if (usd && String(f.rate) !== String(getSettings().usdRate || '')) saveSettings({ usdRate: String(f.rate) });
   toast('已儲存，之後會自動記帳'); closeSheet();
@@ -206,8 +214,8 @@ ACT.stopSub = () => {
   put('fixed', { ...ex, kind: 'sub', end: charged ? m : addMonths(m, -1) }); closeSheet(); toast('已停訂');
 };
 ACT.subAgain = () => { // 另開一筆，中間沒訂的月份才不會被補記
-  const m = ym(today()), charged = C.fixedOccurrences({ ...SH.ex, paused: false }, `${m}-01`, today()).length;
-  const { id, history, ...rest } = SH.f;
+  const m = ym(today()), charged = C.fixedOccurrences(SH.ex, `${m}-01`, today()).length;
+  const { id, history, pauses, ...rest } = SH.f;
   SH.f = { ...rest, start: charged ? addMonths(m, 1) : m, day: charged ? rest.day : String(+today().slice(8)), end: '', paused: false };
   SH.ex = null; refreshSheet(); $('#sheet-body').parentElement.scrollTop = 0;
 };
@@ -631,7 +639,7 @@ ACT.payRename = (el) => {
   saveSettings({ pays: p, payIcons: pi });
   const olds = allRealExpenses().filter((e) => e.pay === old);
   if (olds.length && confirm(`要把舊紀錄裡 ${olds.length} 筆「${old}」也改成「${n}」嗎？`)) olds.forEach((e) => saveExpense({ ...e, pay: n }));
-  list('fixed').filter((f) => f.pay === old).forEach((f) => put('fixed', { ...f, pay: n }));
+  list('fixed').filter((f) => f.pay === old).forEach((f) => put('fixed', { ...f, pay: n, pauses: C.fixedPauses(f) }));
 };
 
 // ---- 匯出 / 匯入 ----

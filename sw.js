@@ -1,5 +1,5 @@
 // 網路優先、失敗時用快取：有網路永遠拿最新版，沒網路也能打開
-const CACHE = 'family-ledger-v8';
+const CACHE = 'family-ledger-v9';
 self.addEventListener('install', (e) => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {

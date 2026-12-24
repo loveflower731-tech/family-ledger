@@ -25,16 +25,25 @@ export function fixedAmountAt(f, m) {
   (f.history || []).slice().sort((a, b) => a.from.localeCompare(b.from)).forEach((h) => { if (h.from <= m) amt = Number(h.amount) || 0; });
   return amt;
 }
+// 暫停期間 [{from, to}]：from 之後、to 之前的扣款日不入帳；to 空白＝還在暫停
+// 舊資料只有 paused 沒有日期，用最後一次儲存那天當作暫停日
+export function fixedPauses(f) {
+  const ps = f.pauses || [];
+  if (!f.paused || ps.some((p) => !p.to)) return ps;
+  const d = f.updatedAt ? new Date(f.updatedAt) : new Date();
+  return [...ps, { from: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, to: '' }];
+}
+export const inPause = (f, date) => fixedPauses(f).some((p) => date > p.from && (!p.to || date < p.to));
 // 產生固定支出到 untilDate（含）為止的每一筆
 export function fixedOccurrences(f, fromDate, untilDate) {
   const out = [];
-  if (!f.start || f.paused) return out;
+  if (!f.start) return out;
   const step = Number(f.freq) || 1;
   const endM = f.end && f.end < ym(untilDate) ? f.end : ym(untilDate);
   for (let m = f.start; m <= endM; m = addMonths(m, step)) {
     const day = Math.min(Number(f.day) || 1, daysIn(m));
     const date = `${m}-${pad(day)}`;
-    if (date > untilDate || date < fromDate) continue;
+    if (date > untilDate || date < fromDate || inPause(f, date)) continue;
     out.push({ id: `fx:${f.id}:${m}`, date, amount: fixedAmountAt(f, m), cat: f.cat, sub: f.sub || '', member: f.member, note: f.name, pay: f.pay || '', virtual: f.kind === 'sub' || (!f.kind && f.sub === '串流訂閱') ? 'sub' : 'fixed', src: f.id });
   }
   return out;
