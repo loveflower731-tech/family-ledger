@@ -35,7 +35,7 @@ export function fixedOccurrences(f, fromDate, untilDate) {
     const day = Math.min(Number(f.day) || 1, daysIn(m));
     const date = `${m}-${pad(day)}`;
     if (date > untilDate || date < fromDate) continue;
-    out.push({ id: `fx:${f.id}:${m}`, date, amount: fixedAmountAt(f, m), cat: f.cat, sub: f.sub || '', member: f.member, note: f.name, pay: f.pay || '', virtual: 'fixed', src: f.id });
+    out.push({ id: `fx:${f.id}:${m}`, date, amount: fixedAmountAt(f, m), cat: f.cat, sub: f.sub || '', member: f.member, note: f.name, pay: f.pay || '', virtual: f.kind === 'sub' || (!f.kind && f.sub === '串流訂閱') ? 'sub' : 'fixed', src: f.id });
   }
   return out;
 }

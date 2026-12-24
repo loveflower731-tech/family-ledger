@@ -418,3 +418,4 @@ body{background-image:radial-gradient(ellipse 70% 60% at 50% 30%,rgba(255,255,25
 .li .d .ic{vertical-align:-3px;margin-right:2px}
 .paylist .iconbtn{width:32px;height:34px} .paylist .li{gap:8px}
 .amt.memo{color:var(--ink2);opacity:.8;font-size:20px}
+.badge.sub{color:#6550A8}

@@ -28,9 +28,10 @@ const fseg = (key, opts, cur) => `<div data-key="${key}">${seg('pkSeg', opts, cu
 // ================= 更多 =================
 PAGES.more = () => ({ html: `${hdr('更多', 'the whole picture')}
   <div class="tiles">
-    ${[['fixed', 'repeat', 'sky', '固定支出', '房租、保險、訂閱，設定一次每月自動記'],
+    ${[['fixed', 'repeat', 'sky', '固定支出', '房租、保險、管理費，設定一次自動記'],
+       ['subs', 'tv', 'lavender', '月租訂閱', 'Netflix、Spotify、Claude AI…每月自動記'],
        ['appliances', 'washer', 'sand', '家電', '高單價家電、每年攤提與汰換基金'],
-       ['vouchers', 'ticket', 'lemon', '禮券', '買券不算支出，用券才算，不會重複記帳'],
+       ['vouchers', 'ticket', 'lemon', '禮券', '買券當下算支出，用券只記備忘'],
        ['assets', 'stock', 'mint', '股票與保險', '現值長期紀錄，每年看浮動'],
        ['categories', 'tag', 'peach', '分類', '新增、排序、子分類'],
        ['members', 'user', 'lemon', '成員', '老公、老婆、POKER、共用'],
@@ -42,29 +43,38 @@ PAGES.more = () => ({ html: `${hdr('更多', 'the whole picture')}
   <p class="tiny muted" style="text-align:center">我們家的帳本 · 只記支出，讓每一塊錢都有去處</p>` });
 
 // ================= 固定支出 =================
+// 下一次扣款日（今天之後）；已結束則為 null
+function nextFixedDate(f) {
+  for (let mm = f.start, i = 0; mm && i < 400; mm = addMonths(mm, +f.freq || 1), i++) {
+    if (f.end && mm > f.end) return null;
+    const d = `${mm}-${C.pad(Math.min(+f.day || 1, C.daysIn(mm)))}`;
+    if (d > today()) return d;
+  }
+  return null;
+}
+// 金額變動：可只從本月起套用，過去金額留在 history
+function fixedAmounts(ex, f, amount) {
+  const curM = ym(today());
+  if (!ex || ex.start >= curM || !f.fromNow) return { amount, history: [] };
+  return { amount: ex.amount, history: amount !== C.fixedAmountAt(ex, curM) ? [...(ex.history || []).filter((h) => h.from < curM), { from: curM, amount }] : (ex.history || []) };
+}
 PAGES.fixed = () => {
-  const fx = list('fixed').sort((a, b) => (a.paused ? 1 : 0) - (b.paused ? 1 : 0) || (a.day || 0) - (b.day || 0));
+  const subsOn = list('fixed').filter((f) => isSub(f) && !subStopped(f));
+  const fx = list('fixed').filter((f) => !isSub(f)).sort((a, b) => (a.paused ? 1 : 0) - (b.paused ? 1 : 0) || (a.day || 0) - (b.day || 0));
   const m = ym(today());
   const active = fx.filter((f) => !f.paused && (!f.end || f.end >= m));
   const monthly = active.reduce((s, f) => s + C.fixedAmountAt(f, m) / (+f.freq || 1), 0);
-  const nextDate = (f) => {
-    for (let mm = f.start, i = 0; i < 400; mm = addMonths(mm, +f.freq || 1), i++) {
-      if (f.end && mm > f.end) return null;
-      const d = `${mm}-${C.pad(Math.min(+f.day || 1, C.daysIn(mm)))}`;
-      if (d > today()) return d;
-    }
-    return null;
-  };
   return { html: `${back()}${hdr('固定支出', 'set it & forget it')}
     <div class="grid2"><div class="card stat tint-sky"><div class="k">每月平均</div><div class="v">${money(monthly)}</div></div><div class="card stat tint-lav"><div class="k">一年約</div><div class="v">${money(monthly * 12)}</div></div></div>
     <p class="small muted">${icon('sparkle', { size: 18 })} 到了扣款日會自動算進支出與分析，不用每月手動記。金額調漲時編輯它，可選擇「從本月起」套用。</p>
+    <div class="card soft li tap" style="padding:12px;margin-bottom:10px" data-go="subs">${icon('repeat', { size: 40, color: 'lavender' })}<div class="grow"><div class="t">月租訂閱</div><div class="d">Netflix、Spotify、Claude AI…（${subsOn.length} 個，另外管理，不含在上面）</div></div><div class="amt">${money(subsOn.reduce((s, f) => s + subMonthly(f), 0))}</div></div>
     <button class="btn pri block" data-act="editFixed">${icon('plus', { size: 20 })} 新增固定支出</button>
     <div style="margin-top:14px">${fx.length ? fx.map((f) => {
-      const nd = nextDate(f);
+      const nd = nextFixedDate(f);
       return `<div class="card soft li tap" style="padding:12px;margin-bottom:8px;${f.paused ? 'opacity:.5' : ''}" data-act="editFixed" data-id="${f.id}">${catIcon(f.cat, 40)}<div class="grow"><div class="t">${esc(f.name)} ${f.paused ? '<span class="badge">暫停</span>' : ''}</div>
         <div class="d">${memAv(f.member, 16)} ${freqName(f.freq)} ${f.day} 日 · ${esc(catName(f.cat, f.sub))}</div><div class="d">${nd ? '下次 ' + fmtDay(nd) : f.end ? '已於 ' + f.end + ' 結束' : ''}</div></div>
         <div class="amt">${money(C.fixedAmountAt(f, m))}</div></div>`;
-    }).join('') : '<div class="card soft empty"><div class="hand">還沒有固定支出</div><div class="small">例如：房貸、管理費、手機費、保險、Netflix</div></div>'}</div>` };
+    }).join('') : '<div class="card soft empty"><div class="hand">還沒有固定支出</div><div class="small">例如：房貸、管理費、手機費、保險</div></div>'}</div>` };
 };
 ACT.editFixed = (el) => {
   const ex = el.dataset && el.dataset.id ? list('fixed').find((f) => f.id === el.dataset.id) : null;
@@ -73,7 +83,7 @@ ACT.editFixed = (el) => {
   f.fromNow = true;
   openSheet({ f, ex, render: (sh) => `
     <div class="row between"><h3>${ex ? '編輯' : '新增'}固定支出</h3><button class="iconbtn" data-act="closeSheet">${icon('close')}</button></div>
-    <label class="f">名稱</label><input class="in" placeholder="例如：房貸、手機費、Netflix" value="${esc(sh.f.name)}" data-bind="name">
+    <label class="f">名稱</label><input class="in" placeholder="例如：房貸、管理費、手機費" value="${esc(sh.f.name)}" data-bind="name">
     <label class="f">金額</label><div class="amount-wrap"><span class="cur">$</span><input class="amount-in" style="font-size:38px" inputmode="decimal" value="${esc(sh.f.amount)}" data-bind="amount"></div>
     ${ex && ex.start < ym(today()) ? `<label class="check"><input type="checkbox" data-bind="fromNow" ${sh.f.fromNow ? 'checked' : ''}> 金額若有變更，只從本月起套用（保留過去的金額）</label>` : ''}
     <label class="f">頻率</label>${fseg('freq', FREQ, sh.f.freq)}
@@ -93,16 +103,114 @@ ACT.saveFixed = () => {
   if (!f.cat) return toast('請選分類');
   if (!f.start) return toast('請選開始月份');
   const rec = { ...(ex || {}), name: f.name.trim(), cat: f.cat, sub: f.sub, member: f.member, freq: String(f.freq), day: String(Math.min(31, Math.max(1, +f.day || 1))), start: f.start, end: f.end || '', pay: f.pay, note: f.note || '', paused: !!f.paused };
-  const curM = ym(today());
-  if (!ex || ex.start >= curM || !f.fromNow) { rec.amount = amount; rec.history = []; }
-  else {
-    rec.amount = ex.amount;
-    rec.history = amount !== C.fixedAmountAt(ex, curM) ? [...(ex.history || []).filter((h) => h.from < curM), { from: curM, amount }] : (ex.history || []);
-  }
+  Object.assign(rec, fixedAmounts(ex, f, amount));
   if (!ex) rec.id = uid('f');
   put('fixed', rec); toast('已儲存'); closeSheet();
 };
 ACT.delFixed = () => { if (!confirm('刪除後，過去自動算入的這項支出也會一起消失。\n只是停止的話，建議改設「結束月份」。\n\n確定刪除？')) return; del('fixed', SH.ex.id); closeSheet(); toast('已刪除'); };
+
+// ================= 月租訂閱 =================
+// 存在 fixed 裡（kind: 'sub'），所以自動入帳、分析、備份都跟固定支出共用
+const SUB_CAT = { id: 'c_sub', name: '月租訂閱', icon: 'repeat', color: 'lavender', subs: ['影音', '音樂', 'AI 工具', '雲端空間', '軟體', '遊戲', '會員', '其他'], order: 5.5 };
+// 只用代表色＋縮寫手繪，不是官方商標：[名稱, 縮寫, 底色, 字色, 類型, 幣別]
+const SUB_PRESETS = [
+  ['Netflix', 'N', '#C4303A', '#fff', '影音', 'TWD'], ['Spotify', 'S', '#3DBB6C', '#1C2A48', '音樂', 'TWD'], ['Claude AI', 'C', '#D98A66', '#1C2A48', 'AI 工具', 'USD'],
+  ['ChatGPT', 'G', '#5FAE9B', '#1C2A48', 'AI 工具', 'USD'], ['YouTube Premium', 'YT', '#E4574C', '#fff', '影音', 'TWD'], ['Disney+', 'D+', '#2F4FA0', '#fff', '影音', 'TWD'],
+  ['iCloud+', 'iC', '#9CCBEB', '#1C2A48', '雲端空間', 'TWD'], ['Google One', 'G1', '#F3D46A', '#1C2A48', '雲端空間', 'TWD'], ['Apple Music', 'AM', '#F2A7B3', '#1C2A48', '音樂', 'TWD'],
+  ['KKBOX', 'KK', '#8FD4E0', '#1C2A48', '音樂', 'TWD'], ['Canva', 'Ca', '#A99BE6', '#1C2A48', '軟體', 'TWD'], ['Microsoft 365', 'M', '#F4B183', '#1C2A48', '軟體', 'TWD'],
+];
+const isSub = (f) => f.kind === 'sub' || (!f.kind && f.sub === '串流訂閱');
+const subKey = (s) => String(s || '').toLowerCase().replace(/[\s+]|ai$/g, '');
+function subBadge(name, size = 40) {
+  const p = SUB_PRESETS.find((x) => { const n = subKey(name), k = subKey(x[0]); return n.startsWith(k) || (n.length > 3 && k.startsWith(n)); });
+  const tx = p ? p[1] : ([...String(name || '?').trim()][0] || '?').toUpperCase();
+  return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 4.2c6-.6 12-.6 18 0 1.8.2 2.8 1.2 3 3 .5 5.8.5 11.8 0 17.6-.2 1.8-1.2 2.8-3 3-6 .5-12 .5-18 0-1.8-.2-2.8-1.2-3-3-.5-5.8-.5-11.8 0-17.6.2-1.8 1.2-2.8 3-3z" fill="${p ? p[2] : '#C3B4EA'}" stroke="#1C2A48" stroke-width="1.6" filter="url(#wob)"/><text x="16" y="${tx.length > 1 ? 20.8 : 21.8}" text-anchor="middle" font-family="Fraunces,'Noto Sans TC',serif" font-weight="700" font-size="${tx.length > 1 ? 13 : 17}" fill="${p ? p[3] : '#1C2A48'}">${esc(tx)}</text></svg>`;
+}
+const subStopped = (f) => !!f.paused || (!!f.end && !nextFixedDate(f));
+const subMonthly = (f) => C.fixedAmountAt(f, ym(today())) / (+f.freq || 1);
+PAGES.subs = () => {
+  const m = ym(today()), Y = today().slice(0, 4);
+  const all = list('fixed').filter(isSub);
+  const on = all.filter((f) => !subStopped(f)).sort((a, b) => (nextFixedDate(a) || '').localeCompare(nextFixedDate(b) || ''));
+  const off = all.filter(subStopped);
+  const monthly = on.reduce((s, f) => s + subMonthly(f), 0);
+  const paidY = all.reduce((s, f) => s + C.sum(C.fixedOccurrences(f, `${Y}-01-01`, today())), 0);
+  const have = new Set(on.map((f) => subKey(f.name)));
+  const quick = SUB_PRESETS.map((p, i) => [p, i]).filter(([p]) => !have.has(subKey(p[0])));
+  const row = (f, stopped) => {
+    const nd = stopped ? null : nextFixedDate(f);
+    return `<div class="card soft li tap" style="padding:12px;margin-bottom:8px;${stopped ? 'opacity:.55' : ''}" data-act="editSub" data-id="${f.id}">${subBadge(f.name, 42)}<div class="grow"><div class="t">${esc(f.name)}${stopped ? '<span class="badge">已停訂</span>' : ''}</div>
+      <div class="d">${memAv(f.member, 16)} ${freqName(f.freq)} ${f.day} 日${f.pay ? ` · ${payIcon(f.pay, 16)}${esc(f.pay)}` : ''}</div>
+      <div class="d">${nd ? '下次扣款 ' + fmtDay(nd) : stopped ? '過去的扣款紀錄都保留' : ''}${f.cur === 'USD' ? ` · US$${esc(f.orig)}` : ''}</div></div>
+      <div class="amt">${money(C.fixedAmountAt(f, m))}</div></div>`;
+  };
+  const quickHtml = `<h2 class="sec">${icon('plus', { size: 22, color: 'mint' })} 快速新增 <span class="hand">點一下就好</span></h2>
+    <div class="paygrid">${quick.map(([p, i]) => `<button class="paybtn" data-act="editSub" data-p="${i}">${subBadge(p[0], 38)}<span>${p[0]}</span></button>`).join('')}
+      <button class="paybtn add" data-act="editSub">${icon('plus', { size: 34, color: 'stone' })}<span>其他服務</span></button></div>`;
+  const listHtml = `<h2 class="sec">${icon('repeat', { size: 24, color: 'lavender' })} 訂閱中</h2>
+    ${on.map((f) => row(f)).join('') || '<div class="card soft empty"><div class="hand">還沒有訂閱</div><div class="small">從上面點一個服務開始</div></div>'}`;
+  return { html: `${back()}${hdr('月租訂閱', 'monthly subscriptions')}
+    <div class="grid2"><div class="card stat tint-lav"><div class="k">${on.length} 個訂閱・每月平均</div><div class="v">${money(monthly)}</div></div><div class="card stat tint-pink"><div class="k">一年約</div><div class="v">${money(monthly * 12)}</div></div></div>
+    <p class="small muted">${icon('sparkle', { size: 18 })} 設定一次，到扣款日就自動記進支出。今年到目前已扣 <b>${money(paidY)}</b>。</p>
+    ${on.length ? listHtml + quickHtml : quickHtml + listHtml}
+    ${off.length ? `<h2 class="sec">已停訂</h2>${off.map((f) => row(f, true)).join('')}` : ''}` };
+};
+const subTwd = (f) => f.cur === 'USD' ? Math.round((+f.orig || 0) * (+f.rate || 0)) : +f.amount || 0;
+ACT.editSub = (el) => {
+  const ex = el.dataset.id ? list('fixed').find((x) => x.id === el.dataset.id) : null;
+  const p = SUB_PRESETS[el.dataset.p];
+  const ms = members(), lastPay = (list('fixed').filter((x) => isSub(x) && x.pay).pop() || {}).pay || '';
+  const base = { name: p ? p[0] : '', amount: '', cat: 'c_sub', sub: p ? p[4] : '', member: (ms.find((m) => m.avatar === 'couple') || ms[0] || {}).id, freq: '1', day: String(+today().slice(8)), start: ym(today()), end: '', pay: lastPay, cur: p ? p[5] : 'TWD', orig: '', rate: getSettings().usdRate || '' };
+  const f = ex ? { ...base, ...ex, cur: ex.cur || 'TWD', amount: String(C.fixedAmountAt(ex, ym(today()))) } : base;
+  f.fromNow = true;
+  openSheet({ f, ex,
+    onInput: () => { const o = $('#subTwd'); if (o) o.textContent = money(subTwd(SH.f)); },
+    render: (sh) => { const ex = sh.ex, stopped = ex && subStopped(ex); return `
+    <div class="row between"><h3>${subBadge(sh.f.name, 34)} ${ex ? '編輯' : '新增'}訂閱</h3><button class="iconbtn" data-act="closeSheet">${icon('close')}</button></div>
+    ${stopped ? `<div class="card soft small">這個服務已停訂，過去的扣款紀錄仍保留。<button class="btn sm mint" style="margin-top:8px" data-act="subAgain">${icon('repeat', { size: 18 })} 重新訂閱</button></div>` : ''}
+    <label class="f">服務名稱</label><input class="in" placeholder="例如：Netflix" value="${esc(sh.f.name)}" data-bind="name">
+    <label class="f">計價幣別</label>${fseg('cur', [['TWD', '台幣'], ['USD', '美金']], sh.f.cur)}
+    ${sh.f.cur === 'USD' ? `<div class="frow"><div><label class="f">每期美金</label><input class="in" inputmode="decimal" placeholder="US$" value="${esc(sh.f.orig)}" data-bind="orig"></div><div><label class="f">匯率（1 美金＝台幣）</label><input class="in" inputmode="decimal" placeholder="看信用卡帳單" value="${esc(sh.f.rate)}" data-bind="rate"></div></div>
+      <p class="small muted" style="margin:8px 0 0">每期記帳金額約 <b id="subTwd">${money(subTwd(sh.f))}</b>。海外刷卡手續費可以直接加進匯率裡。</p>`
+    : `<label class="f">每期金額</label><div class="amount-wrap"><span class="cur">$</span><input class="amount-in" style="font-size:38px" inputmode="decimal" placeholder="0" value="${esc(sh.f.amount)}" data-bind="amount"></div>`}
+    ${ex && ex.start < ym(today()) ? `<label class="check"><input type="checkbox" data-bind="fromNow" ${sh.f.fromNow ? 'checked' : ''}> 金額若有變更，只從本月起套用（保留過去的金額）</label>` : ''}
+    <label class="f">多久扣一次</label>${fseg('freq', FREQ, sh.f.freq)}
+    <div class="frow"><div><label class="f">幾號扣款</label><input class="in" type="number" min="1" max="31" value="${esc(sh.f.day)}" data-bind="day"></div>
+      <div><label class="f">從哪個月開始記</label><input class="in" type="month" value="${sh.f.start}" data-bind="start"></div></div>
+    <p class="tiny muted" style="margin:6px 0 0">選以前的月份，會把之前每一期都補記進去。</p>
+    <label class="f">用什麼付的</label><div class="paygrid">${(getSettings().pays || []).map((x) => `<button class="paybtn ${sh.f.pay === x ? 'on' : ''}" data-act="vbPay" data-v="${esc(x)}">${payIcon(x, 32)}<span>${esc(x)}</span></button>`).join('')}</div>
+    <label class="f">誰在用</label>${memPicker(sh.f)}
+    ${sh.f.cat === 'c_sub' ? `<label class="f">類型</label><div class="chips">${((catMap().c_sub || SUB_CAT).subs || []).map((x) => `<button class="chip ${sh.f.sub === x ? 'on' : ''}" data-act="pkSub" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : `<label class="f">分類</label>${catPicker(sh.f)}`}
+    ${ex && !stopped ? `<button class="btn block" style="margin-top:14px" data-act="stopSub">停止訂閱（保留過去紀錄）</button>` : ''}
+    <div class="sheet-actions">${ex ? `<button class="btn danger" data-act="delFixed">${icon('trash', { size: 20 })}</button>` : ''}<button class="btn pri" data-act="saveSub">${icon('check', { size: 20 })} 儲存</button></div>`; } });
+};
+ACT.saveSub = () => {
+  const f = SH.f, ex = SH.ex;
+  if (!String(f.name).trim()) return toast('請填服務名稱');
+  if (f.cur === 'USD' && !(+f.orig > 0)) return toast('請填美金金額');
+  if (f.cur === 'USD' && !(+f.rate > 0)) return toast('請填匯率');
+  const amount = subTwd(f);
+  if (!(amount > 0)) return toast('請填金額');
+  if (!f.start) return toast('請選開始月份');
+  if (f.cat === 'c_sub' && !catMap().c_sub) put('categories', { ...SUB_CAT });
+  const usd = f.cur === 'USD';
+  const rec = { ...(ex || {}), id: ex ? ex.id : uid('f'), kind: 'sub', name: String(f.name).trim(), cat: f.cat, sub: f.sub || '', member: f.member, freq: String(f.freq), day: String(Math.min(31, Math.max(1, +f.day || 1))), start: f.start, end: f.end || '', pay: f.pay || '', note: f.note || '', paused: !!f.paused, cur: f.cur, orig: usd ? String(f.orig) : '', rate: usd ? String(f.rate) : '', ...fixedAmounts(ex, f, amount) };
+  put('fixed', rec);
+  if (usd && String(f.rate) !== String(getSettings().usdRate || '')) saveSettings({ usdRate: String(f.rate) });
+  toast('已儲存，之後會自動記帳'); closeSheet();
+};
+ACT.stopSub = () => {
+  const ex = SH.ex, m = ym(today());
+  if (!confirm(`停止訂閱「${ex.name}」？\n之後不再自動記帳，過去的紀錄會保留。`)) return;
+  const charged = C.fixedOccurrences(ex, `${m}-01`, today()).length;
+  put('fixed', { ...ex, kind: 'sub', end: charged ? m : addMonths(m, -1) }); closeSheet(); toast('已停訂');
+};
+ACT.subAgain = () => { // 另開一筆，中間沒訂的月份才不會被補記
+  const m = ym(today()), charged = C.fixedOccurrences({ ...SH.ex, paused: false }, `${m}-01`, today()).length;
+  const { id, history, ...rest } = SH.f;
+  SH.f = { ...rest, start: charged ? addMonths(m, 1) : m, day: charged ? rest.day : String(+today().slice(8)), end: '', paused: false };
+  SH.ex = null; refreshSheet(); $('#sheet-body').parentElement.scrollTop = 0;
+};
 
 // ================= 家電 =================
 const APPL_ICONS = ['washer', 'fridge', 'aircon', 'tv', 'fan', 'laptop', 'phone', 'camera', 'sofa', 'car', 'flame', 'drop', 'box', 'game', 'music', 'bolt'];
@@ -535,7 +643,7 @@ const csvCell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"
 function toCSV(arr) {
   const cm = catMap(), mm = C.memberMap();
   const rows = [['日期', '金額', '分類', '細項', '成員', '付款方式', '備註', '類型']];
-  arr.sort((a, b) => a.date.localeCompare(b.date)).forEach((e) => rows.push([e.date, Math.round(e.amount * 100) / 100, (cm[e.cat] || {}).name || '', e.sub || '', (mm[e.member] || {}).name || '', C.payLabel(e.pay), e.note || '', { fixed: '固定', amort: '攤提', repair: '維修', vbuy: '買禮券' }[e.virtual] || '手記']));
+  arr.sort((a, b) => a.date.localeCompare(b.date)).forEach((e) => rows.push([e.date, Math.round(e.amount * 100) / 100, (cm[e.cat] || {}).name || '', e.sub || '', (mm[e.member] || {}).name || '', C.payLabel(e.pay), e.note || '', { fixed: '固定', sub: '月租', amort: '攤提', repair: '維修', vbuy: '買禮券' }[e.virtual] || '手記']));
   return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\n');
 }
 ACT.exportCSV = () => download(`支出_${today()}.csv`, toCSV(C.entries('2000-01-01', today(), { amortMode: 'none' })), 'text/csv');

@@ -13,7 +13,7 @@ const NAV = [
   ['home', '首頁', 'house'], ['records', '明細', 'list'], ['add', '記一筆', 'plus'], ['analysis', '分析', 'pie'], ['more', '更多', 'grid'],
 ];
 const SIDE = [
-  ['home', '首頁', 'house'], ['records', '支出明細', 'list'], ['analysis', '支出分析', 'pie'], ['fixed', '固定支出', 'repeat'],
+  ['home', '首頁', 'house'], ['records', '支出明細', 'list'], ['analysis', '支出分析', 'pie'], ['fixed', '固定支出', 'repeat'], ['subs', '月租訂閱', 'tv'],
   ['appliances', '家電', 'washer'], ['vouchers', '禮券', 'ticket'], ['pays', '付款方式', 'wallet'], ['assets', '股票與保險', 'stock'], ['more', '更多設定', 'gear'],
 ];
 function route() { return (location.hash.replace(/^#\/?/, '') || 'home').split('?')[0]; }
@@ -134,11 +134,11 @@ ACT.useTpl = (el) => { const t = UI.homeFreq[+el.dataset.i]; openExpense({ cat: 
 
 export function rowHtml(e) {
   const memo = !e.virtual && C.isVoucherPay(e.pay);
-  const tag = e.virtual ? `<span class="badge ${e.virtual}">${{ fixed: '固定', amort: '攤提', repair: '維修', vbuy: '買券' }[e.virtual] || ''}</span>` : memo ? `<span class="badge voucher">禮券消費・不計入</span>` : '';
+  const tag = e.virtual ? `<span class="badge ${e.virtual}">${{ fixed: '固定', sub: '月租', amort: '攤提', repair: '維修', vbuy: '買券' }[e.virtual] || ''}</span>` : memo ? `<span class="badge voucher">禮券消費・不計入</span>` : '';
   const act = e.virtual ? `data-act="openVirtual" data-kind="${e.virtual}" data-src="${e.src}"` : `data-act="editExpense" data-id="${e.id}" data-date="${e.date}"`;
   return `<div class="li tap" ${act}>${catIcon(e.cat, 34)}<div class="grow"><div class="t">${esc(e.note || catName(e.cat))}${tag}</div><div class="d">${memAv(e.member, 16)} ${esc(catName(e.cat, e.sub))}${e.pay ? ` · ${payIcon(e.pay, 16)}${esc(C.payLabel(e.pay))}` : ''}</div></div><div class="amt ${memo ? 'memo' : ''}">${memo ? '券 ' : ''}${money(e.amount)}</div></div>`;
 }
-ACT.openVirtual = (el) => go({ fixed: 'fixed', amort: 'appliances', repair: 'appliances', vbuy: 'vouchers' }[el.dataset.kind]);
+ACT.openVirtual = (el) => go({ fixed: 'fixed', sub: 'subs', amort: 'appliances', repair: 'appliances', vbuy: 'vouchers' }[el.dataset.kind]);
 
 // ================= 明細 =================
 PAGES.records = () => {
