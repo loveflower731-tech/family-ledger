@@ -2,7 +2,7 @@
 import { S, initStore, onChange, getSettings, saveSettings, saveExpense, deleteExpense, list, signIn, put } from './store.js';
 import { ACT, PAGES, UI, SH, $, esc, go, toast, openSheet, refreshSheet, closeSheet, setRender, bindGlobal, catIcon, catName, memAv, memName, fmtDay, fmtMonth, seg, swatchDot, icon, avatar, col, payIcon } from './ui.js';
 import * as C from './calc.js';
-import { cartTreemap, barsCompare, stackedYears, lineChart, cheesePie, progress } from './charts.js';
+import { cartTreemap, barsCompare, stackedYears, lineChart, progress } from './charts.js';
 import { drawMemberSheet } from './member-sheet.js';
 import './pages.js';
 
@@ -270,8 +270,7 @@ PAGES.analysis = () => {
     const T = sum(cur);
     head = `<div class="monthnav"><button class="iconbtn" data-act="anMonth" data-d="-1">${icon('left')}</button><b>${fmtMonth(A.month)}</b><button class="iconbtn" data-act="anMonth" data-d="1">${icon('right')}</button></div>`;
     body = kpiRow([['本月合計', money(T)], ['比上月', pctStr(pct(T, sum(pm))), pct(T, sum(pm))], ['比去年同月', pctStr(pct(T, sum(yoy))), pct(T, sum(yoy))], ['筆數', cur.length]]) +
-      compareBlock(cur, prev, '本月', A.cmp === 'yoy' ? '去年同月' : '上月', monthRange(A.month), after, `<div style="margin-bottom:10px">${seg('anCmp', [['prev', '對比上月'], ['yoy', '對比去年同月']], A.cmp)}</div>`) +
-      memberBlock(cur, after) + dailyBlock(cur, A.month, after);
+      compareBlock(cur, prev, '本月', A.cmp === 'yoy' ? '去年同月' : '上月', monthRange(A.month), after, `<div style="margin-bottom:10px">${seg('anCmp', [['prev', '對比上月'], ['yoy', '對比去年同月']], A.cmp)}</div>`) + dailyBlock(cur, A.month, after);
   } else if (A.mode === 'year') {
     const Y = A.year;
     const cur = entries(...yearRange(Y), opt), prev = entries(...yearRange(Y - 1), opt);
@@ -285,7 +284,7 @@ PAGES.analysis = () => {
     body += `<h2 class="sec">${icon('stock', { size: 24, color: 'sky' })} 每月走勢 <span class="hand">${Y} vs ${Y - 1}</span></h2><div class="card"><div id="anLine" class="chart"></div></div>`;
     after.push(() => lineChart($('#anLine'), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'].map((x) => x + '月'),
       [{ label: String(Y - 1), color: 'stone', values: mp, dashed: true }, { label: String(Y), color: 'pink', values: mc.map((v, i) => (Y === y0 && i >= monthsSoFar ? null : v)), bold: true, area: true }], { legend: true }));
-    body += compareBlock(cur, prev, `${Y}`, `${Y - 1}`, yearRange(Y), after) + memberBlock(cur, after);
+    body += compareBlock(cur, prev, `${Y}`, `${Y - 1}`, yearRange(Y), after);
   } else {
     const N = { y3: 3, y5: 5, y10: 10 }[A.mode];
     const years = []; for (let y = A.year - N + 1; y <= A.year; y++) years.push(y);
@@ -309,7 +308,6 @@ PAGES.analysis = () => {
     body += `<h2 class="sec">${icon('list', { size: 24, color: 'mint' })} 分類 × 年份</h2><div class="card"><div class="tblwrap"><table class="tbl"><tr><th>分類</th>${years.map((y) => `<th>${y}</th>`).join('')}<th>變化</th></tr>
       ${ranked.map(([id, vals]) => { const f = vals.find((v) => v > 0) || 0; return `<tr data-act="anDrill" data-cat="${id}" style="cursor:pointer"><td>${swatchDot((cm[id] || {}).color)}${esc((cm[id] || {}).name || '未分類')}</td>${vals.map((v) => `<td>${v ? Math.round(v).toLocaleString() : '·'}</td>`).join('')}<td class="${vals[N - 1] > f ? 'up' : 'down'}">${pctStr(pct(vals[N - 1], f))}</td></tr>`; }).join('')}
       <tr class="total"><td>合計</td>${totals.map((v) => `<td>${Math.round(v).toLocaleString()}</td>`).join('')}<td>${pctStr(pct(last, first))}</td></tr></table></div></div>`;
-    body += memberBlock(data.flat(), after);
     UI.drillRange = [`${years[0]}-01-01`, `${A.year}-12-31`];
   }
 
@@ -412,13 +410,6 @@ function compareBlock(cur, prev, la, lb, range, after, extra = '') {
   ${rows.length ? `<div class="card soft"><div class="tblwrap"><table class="tbl"><tr><th>分類</th><th>${la}</th><th>${lb}</th><th>差額</th><th>占比</th></tr>
   ${rows.map((r) => `<tr data-act="anDrill" data-cat="${r.id}" style="cursor:pointer"><td>${swatchDot(r.color)}${esc(r.label)}</td><td>${Math.round(r.a).toLocaleString()}</td><td class="muted">${Math.round(r.b).toLocaleString()}</td><td class="${r.a > r.b ? 'up' : 'down'}">${money(r.a - r.b, true)}</td><td>${T ? Math.round((r.a / T) * 100) : 0}%</td></tr>`).join('')}
   <tr class="total"><td>合計</td><td>${Math.round(T).toLocaleString()}</td><td>${Math.round(P).toLocaleString()}</td><td class="${T > P ? 'up' : 'down'}">${money(T - P, true)}</td><td>100%</td></tr></table></div></div>` : ''}`;
-}
-function memberBlock(arr, after) {
-  const g = groupBy(arr, 'member');
-  const sl = members().map((m) => ({ label: m.name, color: m.color, value: g[m.id] || 0 }));
-  if (UI.analysis.member !== 'all' || !sum(arr)) return '';
-  after.push(() => cheesePie($('#anPie'), sl));
-  return `<h2 class="sec">${icon('bowl', { size: 24, color: 'lemon' })} 誰吃了比較多起司 <span class="hand">成員分攤</span></h2><div class="card tint-lemon"><div id="anPie" class="chart"></div></div>`;
 }
 function dailyBlock(cur, m, after) {
   const n = C.daysIn(m); const v = Array(n).fill(0);

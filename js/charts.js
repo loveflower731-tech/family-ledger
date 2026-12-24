@@ -239,45 +239,6 @@ export function lineChart(el, labels, series, opt = {}) {
   }
 }
 
-// ---------- 吐司起司圓餅（成員分攤） ----------
-export function cheesePie(el, slices) {
-  const H = 230;
-  const { svg, w, rc } = mk(el, H);
-  const cx = Math.min(w / 2, 130), cy = 118;
-  // 吐司
-  const T = `M${cx - 92} ${cy + 96} C${cx - 98} ${cy + 20} ${cx - 104} ${cy - 30} ${cx - 98} ${cy - 62} C${cx - 118} ${cy - 76} ${cx - 104} ${cy - 112} ${cx - 62} ${cy - 108} C${cx - 30} ${cy - 128} ${cx + 30} ${cy - 128} ${cx + 62} ${cy - 108} C${cx + 104} ${cy - 112} ${cx + 118} ${cy - 76} ${cx + 98} ${cy - 62} C${cx + 104} ${cy - 30} ${cx + 98} ${cy + 20} ${cx + 92} ${cy + 96} Z`;
-  if (rc) {
-    add(svg, rc.path(T, { stroke: '#C8651F', strokeWidth: 7, fill: '#E8CFA9', fillStyle: 'solid', roughness: .4, seed: 2 }));
-    add(svg, rc.path(T, { stroke: 'none', fill: '#F5CFAE', fillStyle: 'dots', hachureGap: 10, fillWeight: 1.2, roughness: .4, seed: 3 }));
-  }
-  const total = slices.reduce((s, x) => s + x.value, 0);
-  if (!total) { txt(svg, cx, cy + 6, '還沒有資料', { anchor: 'middle', size: 18, font: HAND }); return; }
-  let a0 = -Math.PI / 2;
-  const r = 66;
-  slices.filter((s) => s.value > 0).forEach((s, i) => {
-    const ang = (s.value / total) * Math.PI * 2;
-    const mid = a0 + ang / 2;
-    const off = slices.length > 1 ? 5 : 0;
-    const ox = cx + Math.cos(mid) * off, oy = cy + Math.sin(mid) * off;
-    if (rc) {
-      if (ang >= Math.PI * 2 - .001) add(svg, rc.circle(ox, oy, r * 2, { stroke: INK, strokeWidth: 1.3, fill: col(s.color, 0), fillStyle: 'solid', seed: i + 60 }));
-      else add(svg, rc.arc(ox, oy, r * 2, r * 2, a0, a0 + ang, true, { stroke: INK, strokeWidth: 1.3, fill: col(s.color, 0), fillStyle: 'solid', seed: i + 60 }));
-    }
-    const p = Math.round((s.value / total) * 100);
-    if (p >= 6) txt(svg, cx + Math.cos(mid) * r * .62, cy + Math.sin(mid) * r * .62 + 6, p + '%', { anchor: 'middle', size: 17, weight: 700 });
-    a0 += ang;
-  });
-  // 旁註
-  let ly = 34;
-  const lx = cx + 120;
-  if (w - lx > 90) slices.filter((s) => s.value > 0).sort((a, b) => b.value - a.value).forEach((s, i) => {
-    plain(svg, 'circle', { cx: lx + 7, cy: ly - 5, r: 7, fill: col(s.color, 0), stroke: INK, 'stroke-width': 1 });
-    txt(svg, lx + 20, ly, s.label, { size: 15, font: HAND });
-    txt(svg, lx + 20, ly + 20, money(s.value), { size: 17, weight: 700 });
-    ly += 46;
-  });
-}
-
 // ---------- 手繪進度條 ----------
 export function progress(el, ratio, color = 'mint') {
   const { svg, w, rc } = mk(el, 26);
