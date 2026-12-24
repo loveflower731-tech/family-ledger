@@ -13,7 +13,7 @@ const NAV = [
   ['home', '首頁', 'house'], ['records', '明細', 'list'], ['add', '記一筆', 'plus'], ['analysis', '分析', 'pie'], ['more', '更多', 'grid'],
 ];
 const SIDE = [
-  ['home', '首頁', 'house'], ['records', '支出明細', 'list'], ['analysis', '支出分析', 'pie'], ['fixed', '固定支出', 'repeat'], ['subs', '月租訂閱', 'tv'],
+  ['home', '首頁', 'house'], ['records', '支出明細', 'list'], ['analysis', '支出分析', 'pie'], ['fixed', '固定支出與訂閱', 'repeat'],
   ['appliances', '家電', 'washer'], ['vouchers', '禮券', 'ticket'], ['pays', '付款方式', 'wallet'], ['assets', '股票與保險', 'stock'], ['more', '更多設定', 'gear'],
 ];
 function route() { return (location.hash.replace(/^#\/?/, '') || 'home').split('?')[0]; }
@@ -23,7 +23,7 @@ function renderNav(r) {
     ? `<button class="fab" data-act="newExpense" aria-label="記一筆">${icon('plus', { size: 30, w: 2.6 })}</button>`
     : `<button class="tab ${top === k ? 'on' : ''}" data-go="${k}">${icon(ic, { size: 26 })}<span>${l}</span></button>`).join('');
   $('#sidenav').innerHTML = `<button class="snav add" data-act="newExpense">${icon('plus', { size: 22, w: 2.4 })} 記一筆</button>` +
-    SIDE.map(([k, l, ic]) => `<button class="snav ${r === k ? 'on' : ''}" data-go="${k}">${icon(ic, { size: 24 })}${l}</button>`).join('');
+    SIDE.map(([k, l, ic]) => `<button class="snav ${(r === 'subs' ? 'fixed' : r) === k ? 'on' : ''}" data-go="${k}">${icon(ic, { size: 24 })}${l}</button>`).join('');
 }
 
 function render() {

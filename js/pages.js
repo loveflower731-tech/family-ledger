@@ -28,8 +28,7 @@ const fseg = (key, opts, cur) => `<div data-key="${key}">${seg('pkSeg', opts, cu
 // ================= 更多 =================
 PAGES.more = () => ({ html: `${hdr('更多', 'the whole picture')}
   <div class="tiles">
-    ${[['fixed', 'repeat', 'sky', '固定支出', '房租、保險、管理費，設定一次自動記'],
-       ['subs', 'tv', 'lavender', '月租訂閱', 'Netflix、Spotify、Claude AI…每月自動記'],
+    ${[['fixed', 'repeat', 'sky', '固定支出與訂閱', '房租、保險、Netflix、Claude AI…自動記'],
        ['appliances', 'washer', 'sand', '家電', '高單價家電、每年攤提與汰換基金'],
        ['vouchers', 'ticket', 'lemon', '禮券', '買券當下算支出，用券只記備忘'],
        ['assets', 'stock', 'mint', '股票與保險', '現值長期紀錄，每年看浮動'],
@@ -66,16 +65,22 @@ function nextPauses(ex, paused) {
   if (!paused && open) return ps.map((p) => (p.to ? p : { ...p, to: today() }));
   return ps;
 }
+// 固定支出與月租訂閱共用一頁：總額合計，上方切換
+function fixedTop(cur) {
+  const m = ym(today()), all = list('fixed');
+  const fx = all.filter((f) => !isSub(f) && !f.paused && (!f.end || f.end >= m)), sb = all.filter((f) => isSub(f) && !subStopped(f));
+  const tot = (xs) => xs.reduce((s, f) => s + subMonthly(f), 0);
+  const a = tot(fx), b = tot(sb);
+  return `${back()}${hdr('固定支出', 'set it & forget it')}
+    <div class="grid2"><div class="card stat tint-sky"><div class="k">每月平均（合計）</div><div class="v">${money(a + b)}</div></div><div class="card stat tint-lav"><div class="k">一年約</div><div class="v">${money((a + b) * 12)}</div></div></div>
+    <div style="margin:12px 0">${seg('fixTab', [['fixed', `固定支出<br><small>${fx.length} 項・每月 ${money(a)}</small>`], ['subs', `月租訂閱<br><small>${sb.length} 項・每月 ${money(b)}</small>`]], cur, 'style="display:flex"')}</div>`;
+}
+ACT.fixTab = (el) => go(el.dataset.v);
 PAGES.fixed = () => {
-  const subsOn = list('fixed').filter((f) => isSub(f) && !subStopped(f));
   const fx = list('fixed').filter((f) => !isSub(f)).sort((a, b) => (a.paused ? 1 : 0) - (b.paused ? 1 : 0) || (a.day || 0) - (b.day || 0));
   const m = ym(today());
-  const active = fx.filter((f) => !f.paused && (!f.end || f.end >= m));
-  const monthly = active.reduce((s, f) => s + C.fixedAmountAt(f, m) / (+f.freq || 1), 0);
-  return { html: `${back()}${hdr('固定支出', 'set it & forget it')}
-    <div class="grid2"><div class="card stat tint-sky"><div class="k">每月平均</div><div class="v">${money(monthly)}</div></div><div class="card stat tint-lav"><div class="k">一年約</div><div class="v">${money(monthly * 12)}</div></div></div>
-    <p class="small muted">${icon('sparkle', { size: 18 })} 到了扣款日會自動算進支出與分析，不用每月手動記。金額調漲時編輯它，可選擇「從本月起」套用。</p>
-    <div class="card soft li tap" style="padding:12px;margin-bottom:10px" data-go="subs">${icon('repeat', { size: 40, color: 'lavender' })}<div class="grow"><div class="t">月租訂閱</div><div class="d">Netflix、Spotify、Claude AI…（${subsOn.length} 個，另外管理，不含在上面）</div></div><div class="amt">${money(subsOn.reduce((s, f) => s + subMonthly(f), 0))}</div></div>
+  return { html: `${fixedTop('fixed')}
+    <p class="small muted">${icon('sparkle', { size: 18 })} 到了扣款日會自動算進支出，不用每月手動記。金額調漲時編輯它，可選擇「從本月起」套用。</p>
     <button class="btn pri block" data-act="editFixed">${icon('plus', { size: 20 })} 新增固定支出</button>
     <div style="margin-top:14px">${fx.length ? fx.map((f) => {
       const nd = nextFixedDate(f);
@@ -141,7 +146,6 @@ PAGES.subs = () => {
   const all = list('fixed').filter(isSub);
   const on = all.filter((f) => !subStopped(f)).sort((a, b) => (nextFixedDate(a) || '').localeCompare(nextFixedDate(b) || ''));
   const off = all.filter(subStopped);
-  const monthly = on.reduce((s, f) => s + subMonthly(f), 0);
   const paidY = all.reduce((s, f) => s + C.sum(C.fixedOccurrences(f, `${Y}-01-01`, today())), 0);
   const have = new Set(on.map((f) => subKey(f.name)));
   const quick = SUB_PRESETS.map((p, i) => [p, i]).filter(([p]) => !have.has(subKey(p[0])));
@@ -157,8 +161,7 @@ PAGES.subs = () => {
       <button class="paybtn add" data-act="editSub">${icon('plus', { size: 34, color: 'stone' })}<span>其他服務</span></button></div>`;
   const listHtml = `<h2 class="sec">${icon('repeat', { size: 24, color: 'lavender' })} 訂閱中</h2>
     ${on.map((f) => row(f)).join('') || '<div class="card soft empty"><div class="hand">還沒有訂閱</div><div class="small">從上面點一個服務開始</div></div>'}`;
-  return { html: `${back()}${hdr('月租訂閱', 'monthly subscriptions')}
-    <div class="grid2"><div class="card stat tint-lav"><div class="k">${on.length} 個訂閱・每月平均</div><div class="v">${money(monthly)}</div></div><div class="card stat tint-pink"><div class="k">一年約</div><div class="v">${money(monthly * 12)}</div></div></div>
+  return { html: `${fixedTop('subs')}
     <p class="small muted">${icon('sparkle', { size: 18 })} 設定一次，到扣款日就自動記進支出。今年到目前已扣 <b>${money(paidY)}</b>。</p>
     ${on.length ? listHtml + quickHtml : quickHtml + listHtml}
     ${off.length ? `<h2 class="sec">已停訂</h2>${off.map((f) => row(f, true)).join('')}` : ''}` };
