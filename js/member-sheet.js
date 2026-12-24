@@ -155,6 +155,7 @@ export function drawMemberSheet(host, D) {
   if (D.kind === 'bride') { person('bride', 480, 470, 1); after = () => { hands(cx - R, cx + R, cy + 6, 1); bouquet(cx + R * .62, cy + R * .86); }; }
   else if (D.kind === 'groom') { person('groom', 480, 470, 1); after = () => hands(cx - R, cx + R, cy + 6, 1); }
   else if (D.kind === 'couple') { person('groom', 386, 506, .78); person('bride', 574, 506, .78); cy = 724; R = 120; after = () => { hands(cx - R, cx + R, cy + 4, .9); bouquet(cx + R * .66, cy + R * .86); }; }
+  else if (D.kind === 'family') { person('groom', 362, 506, .78); person('bride', 598, 506, .78); dog(480, 538, .56); cy = 724; R = 120; after = () => hands(cx - R, cx + R, cy + 4, .9); }
   else if (D.kind === 'dog') { dog(480, 480, 1); after = () => hands(cx - R, cx + R, cy + 6, 1, 'fill:#FFFDF8'); }
   else { cy = 650; R = 150; }
   el('circle', { cx, cy, r: R + 8, class: 'cardf ol' });

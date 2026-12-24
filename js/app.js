@@ -330,19 +330,32 @@ PAGES.analysis = () => {
   return { html, after: () => after.forEach((f) => f()) };
 };
 // ================= 成員報告（資訊圖表） =================
+// 全家總帳：每位成員各花多少，加起來等於總額
+function familySplit(arr, prev, ms, T, P, N) {
+  const now = groupBy(arr, 'member'), old = groupBy(prev, 'member');
+  const rows = ms.map((x) => ({ x, v: now[x.id] || 0, p: old[x.id] || 0 }));
+  const rest = T - rows.reduce((s, r) => s + r.v, 0), restP = P - rows.reduce((s, r) => s + r.p, 0);
+  if (Math.abs(rest) >= .5) rows.push({ x: null, v: rest, p: restP });
+  rows.sort((a, b) => b.v - a.v);
+  const chg = (v, p) => (p ? `比前期 ${pctStr(pct(v, p))}` : '前期無資料');
+  return `<div class="card" style="margin-bottom:12px"><div class="row between"><b>全家 ${N} 個月總帳</b><b class="hand" style="font-size:30px">${money(T)}</b></div>
+    <div style="display:flex;height:16px;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden;margin:8px 0 4px">${rows.filter((r) => r.v > 0).map((r) => `<div style="width:${(r.v / T) * 100}%;background:${col(r.x ? r.x.color : 'stone')}"></div>`).join('')}</div>
+    ${rows.map((r) => `<div class="li ${r.x ? 'tap' : ''}" ${r.x ? `data-act="anRep" data-v="${r.x.id}"` : ''}>${r.x ? avatar(r.x.avatar, r.x.color, 36) : icon('user', { size: 32, color: 'stone' })}<div class="grow"><div class="t">${r.x ? esc(r.x.name) : '未指定成員'}</div><div class="d">占 ${Math.round((r.v / T) * 100)}% · ${chg(r.v, r.p)}</div></div><div class="amt">${money(r.v)}</div></div>`).join('')}</div>`;
+}
 function memberReport(after, mode) {
   const A = UI.analysis, ms = members();
   if (!ms.length) return '';
-  if (!ms.find((x) => x.id === A.rep)) A.rep = (A.member !== 'all' && ms.find((x) => x.id === A.member)) ? A.member : ms[0].id;
+  const FAMILY = { id: '_all', name: '全家', avatar: 'family', color: 'lemon' };
+  if (A.rep !== '_all' && !ms.find((x) => x.id === A.rep)) A.rep = ms.find((x) => x.id === A.member) ? A.member : '_all';
   A.span ||= 6;
-  const m = ms.find((x) => x.id === A.rep), N = +A.span;
+  const isAll = A.rep === '_all', m = isAll ? FAMILY : ms.find((x) => x.id === A.rep), N = +A.span;
   const end = ym(today()), start = addMonths(end, -(N - 1));
-  const opt = { member: m.id, amortMode: mode };
+  const opt = { member: isAll ? 'all' : m.id, amortMode: mode };
   const arr = entries(`${start}-01`, monthRange(end)[1], opt);
   const prev = entries(`${addMonths(start, -N)}-01`, monthRange(addMonths(start, -1))[1], opt);
   const T = sum(arr), P = sum(prev);
   const ctrl = `<h2 class="sec">${icon('user', { size: 24, color: 'sky' })} 成員報告 <span class="hand">錢都花到哪裡去了？</span></h2>
-  <div class="row wrap" style="gap:10px;margin-bottom:12px">${seg('anRep', ms.map((x) => [x.id, esc(x.name)]), m.id)}${seg('anSpan', [[3, '3 個月'], [6, '6 個月'], [12, '12 個月']], N)}</div>`;
+  <div class="row wrap" style="gap:10px;margin-bottom:12px">${seg('anRep', [['_all', '全家總帳'], ...ms.map((x) => [x.id, esc(x.name)])], m.id)}${seg('anSpan', [[3, '3 個月'], [6, '6 個月'], [12, '12 個月']], N)}</div>`;
   if (!T) return ctrl + `<div class="card"><div class="empty"><div class="hand">${esc(m.name)}這 ${N} 個月還沒有支出</div></div></div>`;
   const cm = catMap();
   const real = arr.filter((e) => !e.virtual || e.virtual === 'repair');
@@ -354,10 +367,10 @@ function memberReport(after, mode) {
   const sb = count((e) => e.sub || (cm[e.cat] || {}).name).slice(0, 3), smax = sb.length ? sb[0][1] : 1;
   const pa = groupBy(arr.filter((e) => e.pay), 'pay'), pT = Object.values(pa).reduce((s, v) => s + v, 0);
   const big = real.slice().sort((a, b) => b.amount - a.amount)[0];
-  const kind = { woman: 'bride', man: 'groom', pet: 'dog', couple: 'couple' }[m.avatar] || 'none';
+  const kind = { woman: 'bride', man: 'groom', pet: 'dog', couple: 'couple', family: 'family' }[m.avatar] || 'none';
   const D = {
     name: m.name, kind, color: col(m.color), n: N,
-    ch: m.avatar === 'couple' ? '家' : /^[\x00-\x7f]/.test(m.name) ? m.name[0].toUpperCase() : m.name.slice(-1),
+    ch: isAll ? '全' : m.avatar === 'couple' ? '家' : /^[\x00-\x7f]/.test(m.name) ? m.name[0].toUpperCase() : m.name.slice(-1),
     from: start.replace('-', '/'), to: end.replace('-', '/'),
     months, total: T, avg: T / N, count: real.length, change: pct(T, P), cats,
     subs: sb.map(([k, c]) => [k, c / smax]),
@@ -366,7 +379,7 @@ function memberReport(after, mode) {
     big: big ? [big.note || catName(big.cat, big.sub), +big.amount] : null,
   };
   after.push(() => { const el = $('#anSheet'); if (el) drawMemberSheet(el, D); });
-  return ctrl + `<div class="msheet" id="anSheet"></div>`;
+  return ctrl + (isAll ? familySplit(arr, prev, ms, T, P, N) : '') + `<div class="msheet" id="anSheet"></div>`;
 }
 ACT.anRep = (el) => { UI.analysis.rep = el.dataset.v; render(); };
 ACT.anSpan = (el) => { UI.analysis.span = +el.dataset.v; render(); };
