@@ -29,7 +29,7 @@ const fseg = (key, opts, cur) => `<div data-key="${key}">${seg('pkSeg', opts, cu
 PAGES.more = () => ({ html: `${hdr('更多', 'the whole picture')}
   <div class="tiles">
     ${[['fixed', 'repeat', 'sky', '固定支出與訂閱', '房租、保險、Netflix、Claude AI…自動記'],
-       ['appliances', 'washer', 'sand', '家電', '高單價家電、每年攤提與汰換基金'],
+       ['appliances', 'washer', 'sand', '家電', '攤提參考、汰換時間、維修紀錄'],
        ['vouchers', 'ticket', 'lemon', '禮券', '買券當下算支出，用券只記備忘'],
        ['assets', 'stock', 'mint', '股票與保險', '現值長期紀錄，每年看浮動'],
        ['categories', 'tag', 'peach', '分類', '新增、排序、子分類'],
@@ -239,16 +239,14 @@ PAGES.appliances = () => {
   const sorted = ap.slice().sort((a, b) => (a.status === 'retired') - (b.status === 'retired') || info(b).ratio - info(a).ratio);
   const dueMap = {}; using.forEach((a) => { const d = info(a).due; (dueMap[d] ||= []).push(a); });
   const dueYears = Object.keys(dueMap).map(Number).sort().filter((y) => y <= Y + 10);
-  const mode = getSettings().amortMode || 'amort';
   return { html: `${back()}${hdr('家電', 'big-ticket stuff')}
     <div class="grid2">
-      <div class="card stat tint-lemon"><div class="k">每年攤提</div><div class="v">${money(yearly)}</div><div class="tiny muted">每月應存汰換基金 ${money(yearly / 12)}</div></div>
+      <div class="card stat tint-lemon"><div class="k">每年攤提（參考）</div><div class="v">${money(yearly)}</div><div class="tiny muted">每月應存汰換基金 ${money(yearly / 12)}</div></div>
       <div class="card stat tint-sky"><div class="k">${Y} 維修保養</div><div class="v">${money(repairsY)}</div><div class="tiny muted">已自動算入支出</div></div>
       <div class="card stat soft"><div class="k">使用中購入總額</div><div class="v">${money(total)}</div></div>
       <div class="card stat soft"><div class="k">帳面剩餘價值</div><div class="v">${money(remain)}</div></div>
     </div>
-    <div class="card soft small"><div class="row wrap">支出分析中，家電買入成本要：${seg('amortMode', [['amort', '每月攤提'], ['full', '購入當月全額'], ['none', '不計']], mode, 'style="flex:1;min-width:240px"')}</div>
-      <div class="tiny muted" style="margin-top:6px">攤提＝買入價 ÷ 使用年限，平均分到每個月，比較能看出真實的生活成本。</div></div>
+    <p class="small muted">${icon('sparkle', { size: 18 })} 攤提＝買入價 ÷ 使用年限，<b>只供參考，不會算進每個月的帳</b>。買家電那天請照平常記一筆支出。</p>
     <button class="btn pri block" data-act="editAppl">${icon('plus', { size: 20 })} 新增家電</button>
     ${dueYears.length ? `<h2 class="sec">${icon('calendar', { size: 24, color: 'peach' })} 汰換時間軸 <span class="hand">預估哪年該換</span></h2>
     <div class="card"><div class="row wrap" style="gap:14px;align-items:flex-start">${dueYears.map((y) => `<div style="min-width:86px"><div class="hand ${y <= Y ? 'up' : ''}" style="font-size:24px;font-weight:700">${y}${y <= Y ? ' !' : ''}</div>${dueMap[y].map((a) => `<div class="small">${icon(a.icon || 'box', { size: 18 })} ${esc(a.name)}</div>`).join('')}<div class="tiny muted">${money(dueMap[y].reduce((s, a) => s + (+a.price || 0), 0))}</div></div>`).join('')}</div></div>` : ''}
@@ -294,6 +292,7 @@ ACT.editAppl = (el) => {
     <label class="f">名稱</label><input class="in" placeholder="例如：客廳冷氣" value="${esc(sh.f.name)}" data-bind="name">
     <label class="f">品牌 / 型號</label><input class="in" value="${esc(sh.f.brand)}" data-bind="brand">
     <div class="frow"><div><label class="f">買入價格</label><input class="in" inputmode="decimal" value="${esc(sh.f.price)}" data-bind="price"></div><div><label class="f">購入日期</label><input class="in" type="date" value="${sh.f.date}" data-bind="date"></div></div>
+    <p class="tiny muted" style="margin:6px 0 0">這裡的價格只用來算攤提，不會記成支出。還沒記帳的話，請另外按「＋」記一筆。</p>
     <div class="frow"><div><label class="f">預計使用年限</label><input class="in" type="number" step="0.5" min="0.5" value="${esc(sh.f.life)}" data-bind="life"></div><div><label class="f">保固到期</label><input class="in" type="date" value="${sh.f.warranty || ''}" data-bind="warranty"></div></div>
     <label class="f">屬於</label>${memPicker(sh.f)}
     <label class="f">備註</label><input class="in" placeholder="購買通路、序號…" value="${esc(sh.f.note)}" data-bind="note">
@@ -654,11 +653,11 @@ const csvCell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"
 function toCSV(arr) {
   const cm = catMap(), mm = C.memberMap();
   const rows = [['日期', '金額', '分類', '細項', '成員', '付款方式', '備註', '類型']];
-  arr.sort((a, b) => a.date.localeCompare(b.date)).forEach((e) => rows.push([e.date, Math.round(e.amount * 100) / 100, (cm[e.cat] || {}).name || '', e.sub || '', (mm[e.member] || {}).name || '', C.payLabel(e.pay), e.note || '', { fixed: '固定', sub: '月租', amort: '攤提', repair: '維修', vbuy: '買禮券' }[e.virtual] || '手記']));
+  arr.sort((a, b) => a.date.localeCompare(b.date)).forEach((e) => rows.push([e.date, Math.round(e.amount * 100) / 100, (cm[e.cat] || {}).name || '', e.sub || '', (mm[e.member] || {}).name || '', C.payLabel(e.pay), e.note || '', { fixed: '固定', sub: '月租', repair: '維修', vbuy: '買禮券' }[e.virtual] || '手記']));
   return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\n');
 }
-ACT.exportCSV = () => download(`支出_${today()}.csv`, toCSV(C.entries('2000-01-01', today(), { amortMode: 'none' })), 'text/csv');
-ACT.exportCSVMonth = () => { const m = UI.records.month; download(`支出_${m}.csv`, toCSV(C.entries(...C.monthRange(m), { amortMode: 'none' })), 'text/csv'); };
+ACT.exportCSV = () => download(`支出_${today()}.csv`, toCSV(C.entries('2000-01-01', today())), 'text/csv');
+ACT.exportCSVMonth = () => { const m = UI.records.month; download(`支出_${m}.csv`, toCSV(C.entries(...C.monthRange(m))), 'text/csv'); };
 ACT.exportJSON = () => download(`家庭帳本備份_${today()}.json`, JSON.stringify({ app: 'family-ledger', version: 1, exportedAt: new Date().toISOString(), data: S.data }, null, 1), 'application/json');
 function readFile(e, fn) { const file = e.target.files[0]; if (!file) return; const r = new FileReader(); r.onload = () => fn(r.result); r.readAsText(file, 'utf-8'); e.target.value = ''; }
 function importJSON(text) {

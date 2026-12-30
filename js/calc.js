@@ -1,4 +1,4 @@
-// 計算：把「實際記帳 + 固定支出 + 家電攤提/維修」合成同一份支出清單，再做各種彙總
+// 計算：把「實際記帳 + 固定支出 + 家電維修」合成同一份支出清單，再做各種彙總
 import { list, bucket, allRealExpenses, getSettings, SYS_CATS } from './store.js';
 
 export const pad = (n) => String(n).padStart(2, '0');
@@ -48,28 +48,10 @@ export function fixedOccurrences(f, fromDate, untilDate) {
   }
   return out;
 }
-// 家電：攤提或購入全額 + 維修
-export function applianceEntries(fromDate, untilDate, mode) {
+// 家電：只有維修會算進支出。買入價在購買當天已經自己記帳，攤提只在家電頁參考，不入帳
+export function applianceEntries(fromDate, untilDate) {
   const out = [];
-  mode = mode || getSettings().amortMode || 'amort';
   list('appliances').forEach((a) => {
-    const price = Number(a.price) || 0;
-    if (a.date && price) {
-      if (mode === 'amort') {
-        const months = Math.max(1, Math.round((Number(a.life) || 10) * 12));
-        const per = price / months;
-        const start = ym(a.date);
-        for (let i = 0; i < months; i++) {
-          const m = addMonths(start, i);
-          const date = `${m}-01`;
-          if (date > untilDate) break;
-          if (date < fromDate) continue;
-          out.push({ id: `am:${a.id}:${m}`, date, amount: per, cat: '_amort', sub: a.name, member: a.member || 'm_both', note: `${a.name} 攤提`, virtual: 'amort', src: a.id });
-        }
-      } else if (mode === 'full' && a.date >= fromDate && a.date <= untilDate) {
-        out.push({ id: `ap:${a.id}`, date: a.date, amount: price, cat: '_amort', sub: a.name, member: a.member || 'm_both', note: `購入 ${a.name}`, virtual: 'amort', src: a.id });
-      }
-    }
     (a.repairs || []).forEach((r) => {
       if (r.date >= fromDate && r.date <= untilDate)
         out.push({ id: `rp:${a.id}:${r.id}`, date: r.date, amount: Number(r.amount) || 0, cat: '_repair', sub: a.name, member: a.member || 'm_both', note: `${a.name}：${r.note || '維修保養'}`, virtual: 'repair', src: a.id });
@@ -109,7 +91,7 @@ export function entries(fromDate, toDate, opt = {}) {
       out.push({ id: `vb:${v.id}:${b.id}`, date: b.date, amount: +b.paid, cat: b.cat || '_vbuy', sub: v.name, member: b.member || v.member || 'm_both', pay: b.pay || '', note: `買 ${v.name}${+b.face !== +b.paid ? `（券面 ${Math.round(b.face).toLocaleString()}）` : ''}`, virtual: 'vbuy', src: v.id });
   }));
   list('fixed').forEach((f) => out.push(...fixedOccurrences(f, fromDate, until)));
-  if (opt.appliance !== false) out.push(...applianceEntries(fromDate, until, opt.amortMode));
+  out.push(...applianceEntries(fromDate, until));
   if (opt.member && opt.member !== 'all') out = out.filter((e) => e.member === opt.member);
   return out;
 }

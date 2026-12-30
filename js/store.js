@@ -160,7 +160,6 @@ export const DEFAULT_CATS = [
   ['c_other', '其他', 'sparkle', 'stone', []],
 ];
 export const SYS_CATS = {
-  _amort: { id: '_amort', name: '家電攤提', icon: 'washer', color: 'sand', subs: [] },
   _repair: { id: '_repair', name: '家電維修', icon: 'wrench', color: 'stone', subs: [] },
   _vbuy: { id: '_vbuy', name: '禮券', icon: 'ticket', color: 'lemon', subs: [] },
 };
@@ -170,7 +169,7 @@ function seedIfEmpty() {
   if (!Object.keys(bucket('members')).length) DEFAULT_MEMBERS.forEach((m) => put('members', { ...m }));
   if (!Object.keys(bucket('categories')).length)
     DEFAULT_CATS.forEach(([id, name, ic, color, subs], i) => put('categories', { id, name, icon: ic, color, subs, order: i + 1 }));
-  if (!bucket('settings').main) put('settings', { id: 'main', budget: 0, catBudget: {}, pays: PAY_DEFAULT, amortMode: 'amort' });
+  if (!bucket('settings').main) put('settings', { id: 'main', budget: 0, catBudget: {}, pays: PAY_DEFAULT });
 }
 
 // 匯入整包資料（備份還原）

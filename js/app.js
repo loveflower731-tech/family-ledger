@@ -134,17 +134,17 @@ ACT.useTpl = (el) => { const t = UI.homeFreq[+el.dataset.i]; openExpense({ cat: 
 
 export function rowHtml(e) {
   const memo = !e.virtual && C.isVoucherPay(e.pay);
-  const tag = e.virtual ? `<span class="badge ${e.virtual}">${{ fixed: '固定', sub: '月租', amort: '攤提', repair: '維修', vbuy: '買券' }[e.virtual] || ''}</span>` : memo ? `<span class="badge voucher">禮券消費・不計入</span>` : '';
+  const tag = e.virtual ? `<span class="badge ${e.virtual}">${{ fixed: '固定', sub: '月租', repair: '維修', vbuy: '買券' }[e.virtual] || ''}</span>` : memo ? `<span class="badge voucher">禮券消費・不計入</span>` : '';
   const act = e.virtual ? `data-act="openVirtual" data-kind="${e.virtual}" data-src="${e.src}"` : `data-act="editExpense" data-id="${e.id}" data-date="${e.date}"`;
   return `<div class="li tap" ${act}>${catIcon(e.cat, 34)}<div class="grow"><div class="t">${esc(e.note || catName(e.cat))}${tag}</div><div class="d">${memAv(e.member, 16)} ${esc(catName(e.cat, e.sub))}${e.pay ? ` · ${payIcon(e.pay, 16)}${esc(C.payLabel(e.pay))}` : ''}</div></div><div class="amt ${memo ? 'memo' : ''}">${memo ? '券 ' : ''}${money(e.amount)}</div></div>`;
 }
-ACT.openVirtual = (el) => go({ fixed: 'fixed', sub: 'subs', amort: 'appliances', repair: 'appliances', vbuy: 'vouchers' }[el.dataset.kind]);
+ACT.openVirtual = (el) => go({ fixed: 'fixed', sub: 'subs', repair: 'appliances', vbuy: 'vouchers' }[el.dataset.kind]);
 
 // ================= 明細 =================
 PAGES.records = () => {
   const R = (UI.records ||= { month: ym(today()), member: 'all', q: '', cat: '', auto: true });
   const [ms, me] = monthRange(R.month);
-  let arr = entries(ms, me, { member: R.member }).filter((e) => R.auto ? e.virtual !== 'amort' : !e.virtual);
+  let arr = entries(ms, me, { member: R.member }).filter((e) => R.auto || !e.virtual);
   if (R.cat) arr = arr.filter((e) => e.cat === R.cat);
   if (R.q) { const q = R.q.toLowerCase(); arr = arr.filter((e) => [e.note, e.sub, catName(e.cat), C.payLabel(e.pay), String(Math.round(e.amount))].join(' ').toLowerCase().includes(q)); }
   let memos = C.voucherUses(ms, me, R.member);
@@ -257,8 +257,7 @@ PAGES.analysis = () => {
   const y0 = new Date().getFullYear();
   const A = (UI.analysis ||= { mode: 'month', month: ym(today()), year: y0, member: 'all', cmp: 'prev' });
   A.month ||= ym(today()); A.year ||= y0;
-  const mode = getSettings().amortMode || 'amort';
-  const opt = { member: A.member, amortMode: mode };
+  const opt = { member: A.member };
   const cm = catMap();
   let head = '', body = '', after = [];
 
@@ -321,9 +320,8 @@ PAGES.analysis = () => {
     <div class="row between wrap" style="margin-top:12px">${head}
       <select class="in" style="width:auto" data-ui="analysis.member"><option value="all">全家</option>${members().map((m) => `<option value="${m.id}" ${A.member === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>
     </div>
-    <div class="row small muted wrap" style="margin-top:10px">家電成本：${seg('amortMode', [['amort', '每月攤提'], ['full', '購入當月'], ['none', '不計']], mode, 'style="flex:1;min-width:230px"')}</div>
   </div>
-  ${memberReport(after, mode)}
+  ${memberReport(after)}
   ${body}`;
   return { html, after: () => after.forEach((f) => f()) };
 };
@@ -340,7 +338,7 @@ function familySplit(arr, prev, ms, T, P, N) {
     <div style="display:flex;height:16px;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden;margin:8px 0 4px">${rows.filter((r) => r.v > 0).map((r) => `<div style="width:${(r.v / T) * 100}%;background:${col(r.x ? r.x.color : 'stone')}"></div>`).join('')}</div>
     ${rows.map((r) => `<div class="li ${r.x ? 'tap' : ''}" ${r.x ? `data-act="anRep" data-v="${r.x.id}"` : ''}>${r.x ? avatar(r.x.avatar, r.x.color, 36) : icon('user', { size: 32, color: 'stone' })}<div class="grow"><div class="t">${r.x ? esc(r.x.name) : '未指定成員'}</div><div class="d">占 ${Math.round((r.v / T) * 100)}% · ${chg(r.v, r.p)}</div></div><div class="amt">${money(r.v)}</div></div>`).join('')}</div>`;
 }
-function memberReport(after, mode) {
+function memberReport(after) {
   const A = UI.analysis, ms = members();
   if (!ms.length) return '';
   const FAMILY = { id: '_all', name: '全家', avatar: 'family', color: 'lemon' };
@@ -348,7 +346,7 @@ function memberReport(after, mode) {
   A.span ||= 6;
   const isAll = A.rep === '_all', m = isAll ? FAMILY : ms.find((x) => x.id === A.rep), N = +A.span;
   const end = ym(today()), start = addMonths(end, -(N - 1));
-  const opt = { member: isAll ? 'all' : m.id, amortMode: mode };
+  const opt = { member: isAll ? 'all' : m.id };
   const arr = entries(`${start}-01`, monthRange(end)[1], opt);
   const prev = entries(`${addMonths(start, -N)}-01`, monthRange(addMonths(start, -1))[1], opt);
   const T = sum(arr), P = sum(prev);
@@ -423,13 +421,11 @@ ACT.anMode = (el) => { UI.analysis.mode = el.dataset.v; render(); };
 ACT.anCmp = (el) => { UI.analysis.cmp = el.dataset.v; render(); };
 ACT.anMonth = (el) => { UI.analysis.month = addMonths(UI.analysis.month, +el.dataset.d); render(); };
 ACT.anYear = (el) => { UI.analysis.year += +el.dataset.d; render(); };
-ACT.amortMode = (el) => { saveSettings({ amortMode: el.dataset.v }); };
 ACT.anDrill = (el) => openCatDrill(el.dataset.cat, ...UI.drillRange);
 
 // 分類細項下鑽
 export function openCatDrill(catId, from, to) {
-  const mode = getSettings().amortMode || 'amort';
-  const arr = entries(from, to, { member: (UI.analysis || {}).member || 'all', amortMode: mode }).filter((e) => e.cat === catId).sort((a, b) => b.date.localeCompare(a.date));
+  const arr = entries(from, to, { member: (UI.analysis || {}).member || 'all' }).filter((e) => e.cat === catId).sort((a, b) => b.date.localeCompare(a.date));
   const g = groupBy(arr, (e) => e.sub || '（未分細項）');
   const T = sum(arr);
   const c = catMap()[catId] || { name: '未分類', color: 'stone' };
